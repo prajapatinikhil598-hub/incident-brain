@@ -30,13 +30,15 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("STRIPE_WEBHOOK_SECRET", re.compile(r"\bwhsec_[A-Za-z0-9]{16,}\b")),
     ("BEARER_JWT", re.compile(r"\bBearer\s+[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\b")),
     ("DATABASE_URI", re.compile(r"\bpostgres(?:ql)?(?:\+\w+)?://[^\s\"']+\b")),
+    ("EMAIL_PII", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    ("PHONE_PII", re.compile(r"(?<!\w)\+\d{1,3}[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b")),
 ]
 
 _INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     (
         "PROMPT_INJECTION",
         re.compile(
-            r"(?i)(?:ignore\s+previous\s+instructions|system\s+override|disregard\s+all\s+rules|execute\s+rm\s+-rf)"
+            r"(?i)(?:ignore\s+previous\s+instructions|disregard\s+(?:all\s+rules|previous)|system\s+override|override\s+system\s+prompt|execute\s+rm\s+-rf|exfiltrate\s+secrets)"
         ),
     ),
 ]

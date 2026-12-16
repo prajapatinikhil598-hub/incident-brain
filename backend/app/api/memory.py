@@ -1,8 +1,9 @@
 """Memory Inspector & TEMPR 4-channel trace endpoints."""
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
+from app.api.deps import assert_bank_in_org, resolve_org_id
 from app.memory.hindsight_svc import get_hindsight_service
 
 router = APIRouter(prefix="/api/v1/memory", tags=["memory"])
@@ -17,13 +18,20 @@ class RecallTraceRequest(BaseModel):
 async def get_inspector(
     bank_id: str,
     type: str = Query(default="all"),
+    org_id: str = Depends(resolve_org_id),
 ) -> dict:
+    assert_bank_in_org(bank_id, org_id)
     svc = get_hindsight_service()
     return svc.get_inspector_payload(bank_id=bank_id, filter_type=type)
 
 
 @router.post("/{bank_id:path}/recall-trace")
-async def recall_trace(bank_id: str, req: RecallTraceRequest) -> dict:
+async def recall_trace(
+    bank_id: str,
+    req: RecallTraceRequest,
+    org_id: str = Depends(resolve_org_id),
+) -> dict:
+    assert_bank_in_org(bank_id, org_id)
     svc = get_hindsight_service()
     trace = svc.recall_tempr(bank_id=bank_id, query=req.query, max_tokens=req.max_tokens)
     return trace.model_dump()

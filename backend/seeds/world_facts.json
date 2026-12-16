@@ -1,63 +1,91 @@
 [
   {
+    "id": "wf-redis-legacy-v1",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "world",
+    "text": "Legacy Redis-Cluster-Prod tuning guideline (superseded): max_clients=50 was tested for dev sandboxes.",
+    "trust_score": 0.45,
+    "provenance_source": "legacy_wiki",
+    "entities": [
+      "Redis-Cluster-Prod"
+    ],
+    "valid_from": "2026-08-01T00:00:00Z",
+    "valid_to": "2026-10-31T23:59:59Z",
+    "superseded_by": "wf-redis-cluster-prod"
+  },
+  {
     "id": "wf-redis-cluster-prod",
     "bank_id": "org:acme-fintech:platform:core",
     "type": "world",
-    "text": "redis-cluster-prod:6379 is shared by checkout-api and payment-worker with baseline max_clients=500.",
+    "text": "Redis-Cluster-Prod (redis-cluster-prod:6379) is shared by Checkout-API and Payment-Worker with required production max_clients=500.",
     "trust_score": 0.98,
     "provenance_source": "infra_manifest",
     "entities": [
-      "redis-cluster-prod",
-      "checkout-api",
-      "payment-worker"
-    ]
+      "Redis-Cluster-Prod",
+      "Checkout-API",
+      "Payment-Worker"
+    ],
+    "valid_from": "2026-11-01T00:00:00Z",
+    "valid_to": null,
+    "superseded_by": null
   },
   {
     "id": "wf-auth-jwks-ttl",
-    "bank_id": "org:acme-fintech:service:auth-service",
+    "bank_id": "org:acme-fintech:service:auth-gateway",
     "type": "world",
-    "text": "auth-service caches JWKS public keys in Redis; safe TTL is <= 60s during key rotation.",
+    "text": "Auth-Gateway caches JWKS public keys in Redis-Cluster-Prod; safe TTL is <= 60s during key rotation.",
     "trust_score": 0.96,
     "provenance_source": "danluu:post-mortems",
     "entities": [
-      "auth-service",
-      "redis-cluster-prod"
-    ]
+      "Auth-Gateway",
+      "Redis-Cluster-Prod"
+    ],
+    "valid_from": "2026-11-01T00:00:00Z",
+    "valid_to": null,
+    "superseded_by": null
   },
   {
-    "id": "wf-k8s-ingress-timeout",
-    "bank_id": "org:acme-fintech:service:k8s-ingress",
+    "id": "wf-ingress-timeout",
+    "bank_id": "org:acme-fintech:service:checkout-api",
     "type": "world",
-    "text": "nginx-ingress /v2/* routes require proxy-read-timeout >= 30s to accommodate upstream report generation.",
+    "text": "Checkout-API /v2/* ingress routes require proxy-read-timeout >= 30s to accommodate upstream report generation.",
     "trust_score": 0.95,
     "provenance_source": "infra_manifest",
     "entities": [
-      "k8s-ingress",
-      "nginx-ingress"
-    ]
+      "Checkout-API"
+    ],
+    "valid_from": "2026-11-01T00:00:00Z",
+    "valid_to": null,
+    "superseded_by": null
   },
   {
     "id": "wf-openstack-nova-limits",
     "bank_id": "org:acme-fintech:platform:core",
     "type": "world",
-    "text": "OpenStack Nova compute nodes require explicit memory/disk/vcpu claims; unlimited defaults risk OOM Exit 137.",
+    "text": "OpenStack compute/pod workers require explicit memory/vcpu limits; unbounded defaults risk OOMKilled Exit 137.",
     "trust_score": 0.92,
     "provenance_source": "loghub:OpenStack",
     "entities": [
-      "media-worker",
-      "ci-runner"
-    ]
+      "Auth-Gateway",
+      "Payment-Worker"
+    ],
+    "valid_from": "2026-11-01T00:00:00Z",
+    "valid_to": null,
+    "superseded_by": null
   },
   {
-    "id": "wf-hdfs-block-replication",
+    "id": "wf-hdfs-wal-headroom",
     "bank_id": "org:acme-fintech:platform:core",
     "type": "world",
-    "text": "HDFS DataNode block replication and Postgres WAL retention require >= 20% free disk headroom.",
+    "text": "HDFS block storage and Inventory-Svc PostgreSQL WAL retention require >= 20% free disk headroom.",
     "trust_score": 0.93,
     "provenance_source": "loghub:HDFS",
     "entities": [
-      "inventory-db",
-      "analytics-etl"
-    ]
+      "Inventory-Svc",
+      "File-Storage"
+    ],
+    "valid_from": "2026-11-01T00:00:00Z",
+    "valid_to": null,
+    "superseded_by": null
   }
 ]

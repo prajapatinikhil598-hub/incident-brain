@@ -3,55 +3,64 @@
     "id": "obs-auth-jwks",
     "bank_id": "org:acme-fintech:platform:core",
     "type": "observation",
-    "text": "auth-service HTTP 401 spikes after key rotation trace to stale 3600s JWKS Redis cache.",
+    "text": "Auth-Gateway / Checkout-API JWT 401 and latency spikes trace to stale 3600s JWKS cache in Redis-Cluster-Prod.",
     "trust_score": 0.96,
     "provenance_source": "hindsight_consolidation",
     "proof_count": 2,
     "freshness_trend": "strengthening",
     "supporting_quotes": [
       "INC-01: Stale JWKS cache TTL (3600s)",
-      "INC-10: Same stale JWKS cache after key rotate"
-    ]
+      "INC-10: Repeated auth/JWKS & DNS resolution jitter"
+    ],
+    "valid_from": "2026-11-15T00:00:00Z",
+    "valid_to": null
   },
   {
     "id": "obs-ingress-502",
     "bank_id": "org:acme-fintech:platform:core",
     "type": "observation",
-    "text": "nginx-ingress 502 Bad Gateway on /v2/* correlates with proxy-read-timeout=5s < upstream latency.",
+    "text": "502 Bad Gateway on /v2/* routes correlates with proxy-read-timeout=5s < upstream latency across Checkout-API and Auth-Gateway.",
     "trust_score": 0.95,
     "provenance_source": "hindsight_consolidation",
     "proof_count": 2,
     "freshness_trend": "strengthening",
     "supporting_quotes": [
       "INC-06: Ingress timeout 5s < upstream 12s",
-      "INC-16: Same ingress timeout mismatch (5s)"
-    ]
+      "INC-16: Pod OOMKilled & 502 timeout recurrence on /v2/export"
+    ],
+    "valid_from": "2026-11-15T00:00:00Z",
+    "valid_to": null
   },
   {
     "id": "obs-openstack-oom",
     "bank_id": "org:acme-fintech:platform:core",
     "type": "observation",
-    "text": "Unbounded container/VM memory allocation causes OOMKilled (Exit 137) under burst payloads.",
+    "text": "Unbounded memory/buffer limits trigger OOMKilled (Exit 137) under burst traffic.",
     "trust_score": 0.9,
     "provenance_source": "loghub:OpenStack",
-    "proof_count": 1,
+    "proof_count": 2,
     "freshness_trend": "stable",
     "supporting_quotes": [
-      "INC-03 + OpenStack template: nova-api.log.1.2017-05-16_13:53:08 2017-05-16 00:00:00.008 25746 INFO nova.osapi_compute.wsgi.server [req-38101a0b-2096-"
-    ]
+      "INC-11: Memory growth & gRPC buffer pressure",
+      "OpenStack sample: nova-api.log.1.2017-05-16_13:53:08 2017-05-16 00:00:00.008 25746 INFO nova.osapi_compute.wsgi.server [req-3810"
+    ],
+    "valid_from": "2026-11-15T00:00:00Z",
+    "valid_to": null
   },
   {
     "id": "obs-hdfs-disk-wal",
     "bank_id": "org:acme-fintech:platform:core",
     "type": "observation",
-    "text": "Block/WAL accumulation without pruning drives primary storage >95% and blocks writes.",
+    "text": "Block/WAL accumulation without pruning drives storage >95% and throttles IOPS.",
     "trust_score": 0.91,
     "provenance_source": "loghub:HDFS",
     "proof_count": 2,
     "freshness_trend": "stable",
     "supporting_quotes": [
-      "INC-12: Unrotated WAL logs from replication lag",
-      "HDFS sample: 081109 203615 148 INFO dfs.DataNode$PacketResponder: PacketResponder 1 for block blk_38865049064139660 terminating"
-    ]
+      "INC-14: Read-replica lag & WAL disk pressure (98% full)",
+      "HDFS sample: 081109 203615 148 INFO dfs.DataNode$PacketResponder: PacketResponder 1 for block blk_38865049064139660 termina"
+    ],
+    "valid_from": "2026-11-15T00:00:00Z",
+    "valid_to": null
   }
 ]

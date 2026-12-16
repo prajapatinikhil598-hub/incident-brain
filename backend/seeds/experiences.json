@@ -2,9 +2,10 @@
   {
     "id": "exp-inc-01",
     "incident_key": "INC-01",
-    "bank_id": "org:acme-fintech:service:auth-service",
+    "bank_id": "org:acme-fintech:service:auth-gateway",
     "type": "experience",
-    "text": "INC-01 (auth-service): HTTP 401 spike after key rotation -> Root cause: Stale JWKS cache TTL (3600s). Resolution: Flush Redis JWKS key; set TTL 60s (MTTR 420s).",
+    "text": "INC-01 (auth-gateway): JWT verification latency spike (>1200ms) -> Root cause: Stale JWKS cache TTL (3600s). Resolution: Flush Redis JWKS key; set TTL 60s (MTTR 420s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "loghub:OpenStack",
     "mttr_seconds": 420
@@ -12,49 +13,54 @@
   {
     "id": "exp-inc-02",
     "incident_key": "INC-02",
-    "bank_id": "org:acme-fintech:service:orders-api",
+    "bank_id": "org:acme-fintech:service:checkout-api",
     "type": "experience",
-    "text": "INC-02 (orders-api): DeadlockDetected on orders table -> Root cause: Unindexed user_id migration. Resolution: Add concurrent index on orders(user_id) (MTTR 600s).",
+    "text": "INC-02 (checkout-api): DB connection pool exhaustion (500 errors) -> Root cause: Unindexed user_id migration causing table scan locks. Resolution: Add concurrent index on orders(user_id) (MTTR 600s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
-    "provenance_source": "loghub:HDFS",
+    "provenance_source": "danluu:post-mortems",
     "mttr_seconds": 600
   },
   {
     "id": "exp-inc-03",
     "incident_key": "INC-03",
-    "bank_id": "org:acme-fintech:service:media-worker",
+    "bank_id": "org:acme-fintech:service:order-router",
     "type": "experience",
-    "text": "INC-03 (media-worker): OOMKilled (Exit 137) on image upload -> Root cause: Unbounded Pillow image resize. Resolution: Cap worker memory + stream chunks (MTTR 360s).",
+    "text": "INC-03 (order-router): Kafka consumer lag explosion on partition 4 -> Root cause: Single-merchant partition key skew on partition 4. Resolution: Rebalance partition key with composite order_id hash (MTTR 360s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
-    "provenance_source": "danluu:post-mortems",
+    "provenance_source": "loghub:HDFS",
     "mttr_seconds": 360
   },
   {
     "id": "exp-inc-04",
     "incident_key": "INC-04",
-    "bank_id": "org:acme-fintech:service:search-svc",
+    "bank_id": "org:acme-fintech:service:payment-worker",
     "type": "experience",
-    "text": "INC-04 (search-svc): HTTP 429 from vector store -> Root cause: Missing client-side rate limiter. Resolution: Enable exponential backoff + jitter (MTTR 300s).",
+    "text": "INC-04 (payment-worker): Upstream payment/webhook connection timeout -> Root cause: Unbounded tight retry loop amplifying upstream PSP timeout. Resolution: Enable exponential backoff + jitter and circuit breaker (MTTR 300s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
-    "provenance_source": "loghub:OpenStack",
+    "provenance_source": "danluu:post-mortems",
     "mttr_seconds": 300
   },
   {
     "id": "exp-inc-05",
     "incident_key": "INC-05",
-    "bank_id": "org:acme-fintech:service:billing-cron",
+    "bank_id": "org:acme-fintech:service:inventory-svc",
     "type": "experience",
-    "text": "INC-05 (billing-cron): Duplicate invoice emails sent -> Root cause: Missing idempotency key on retry. Resolution: Add invoice_id lock in Postgres (MTTR 480s).",
+    "text": "INC-05 (inventory-svc): Optimistic locking collision on stock update -> Root cause: Missing idempotency + row-version backoff on hot SKU. Resolution: Add Redis atomic DECR reservation + idempotency lock (MTTR 480s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
-    "provenance_source": "loghub:HDFS",
+    "provenance_source": "loghub:OpenStack",
     "mttr_seconds": 480
   },
   {
     "id": "exp-inc-06",
     "incident_key": "INC-06",
-    "bank_id": "org:acme-fintech:service:k8s-ingress",
+    "bank_id": "org:acme-fintech:service:checkout-api",
     "type": "experience",
-    "text": "INC-06 (k8s-ingress): 502 Bad Gateway on /v2/* routes -> Root cause: Ingress timeout 5s < upstream 12s. Resolution: Raise proxy-read-timeout to 30s (MTTR 240s).",
+    "text": "INC-06 (checkout-api): 502 Bad Gateway & event loop lag on /v2/* routes -> Root cause: Ingress timeout 5s < upstream 12s. Resolution: Raise proxy-read-timeout to 30s (MTTR 240s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "danluu:post-mortems",
     "mttr_seconds": 240
@@ -62,9 +68,10 @@
   {
     "id": "exp-inc-07",
     "incident_key": "INC-07",
-    "bank_id": "org:acme-fintech:service:notif-queue",
+    "bank_id": "org:acme-fintech:service:auth-gateway",
     "type": "experience",
-    "text": "INC-07 (notif-queue): RabbitMQ queue depth > 100k -> Root cause: Consumer prefetch set to 1000. Resolution: Reduce prefetch to 50 (MTTR 310s).",
+    "text": "INC-07 (auth-gateway): Rate-limiter cache backend latency degradation -> Root cause: Unbounded KEYS scan inside custom rate-limiter script. Resolution: Replace KEYS scan with O(1) sliding-window bucket (MTTR 310s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "loghub:OpenStack",
     "mttr_seconds": 310
@@ -72,9 +79,10 @@
   {
     "id": "exp-inc-08",
     "incident_key": "INC-08",
-    "bank_id": "org:acme-fintech:service:analytics-etl",
+    "bank_id": "org:acme-fintech:service:file-storage",
     "type": "experience",
-    "text": "INC-08 (analytics-etl): S3 AccessDenied at 02:00 UTC -> Root cause: IAM role session expired mid-job. Resolution: Refresh STS credentials per batch (MTTR 270s).",
+    "text": "INC-08 (file-storage): S3 / object-store access failure at 02:00 UTC -> Root cause: IAM role STS session expired mid-batch. Resolution: Refresh STS credentials per batch (MTTR 270s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "loghub:HDFS",
     "mttr_seconds": 270
@@ -82,9 +90,10 @@
   {
     "id": "exp-inc-09",
     "incident_key": "INC-09",
-    "bank_id": "org:acme-fintech:service:catalog-api",
+    "bank_id": "org:acme-fintech:service:order-router",
     "type": "experience",
-    "text": "INC-09 (catalog-api): p99 latency > 4s on /products -> Root cause: N+1 query in /products endpoint. Resolution: Add selectinload eager fetch (MTTR 540s).",
+    "text": "INC-09 (order-router): Deadlock during concurrent order/status updates -> Root cause: Opposite lock acquisition order across two workers. Resolution: Enforce canonical lock ordering (orders then shipments) (MTTR 540s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "danluu:post-mortems",
     "mttr_seconds": 540
@@ -92,9 +101,10 @@
   {
     "id": "exp-inc-10",
     "incident_key": "INC-10",
-    "bank_id": "org:acme-fintech:service:auth-service",
+    "bank_id": "org:acme-fintech:service:checkout-api",
     "type": "experience",
-    "text": "INC-10 (auth-service): HTTP 401 on mobile clients -> Root cause: Stale JWKS cache after key rotate. Resolution: Flush Redis JWKS key (MTTR 60s).",
+    "text": "INC-10 (checkout-api): Repeated auth/JWKS & DNS resolution jitter -> Root cause: Stale JWKS cache after key rotate + CoreDNS CPU throttle. Resolution: Flush Redis JWKS key and bump CoreDNS CPU limit to 500m (MTTR 60s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "loghub:OpenStack",
     "mttr_seconds": 60
@@ -102,9 +112,10 @@
   {
     "id": "exp-inc-11",
     "incident_key": "INC-11",
-    "bank_id": "org:acme-fintech:service:webhook-gw",
+    "bank_id": "org:acme-fintech:service:payment-worker",
     "type": "experience",
-    "text": "INC-11 (webhook-gw): Outbound webhooks timing out -> Root cause: Target partner TLS 1.1 deprecated. Resolution: Upgrade outbound HTTP client to TLS 1.3 (MTTR 330s).",
+    "text": "INC-11 (payment-worker): Memory growth & gRPC buffer pressure in worker path -> Root cause: Missing max_receive_message_length and backpressure cap. Resolution: Set gRPC flow-control window and stream chunking (MTTR 330s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "loghub:HDFS",
     "mttr_seconds": 330
@@ -112,39 +123,43 @@
   {
     "id": "exp-inc-12",
     "incident_key": "INC-12",
-    "bank_id": "org:acme-fintech:service:inventory-db",
+    "bank_id": "org:acme-fintech:service:notification-svc",
     "type": "experience",
-    "text": "INC-12 (inventory-db): Disk usage 98% on primary -> Root cause: Unrotated WAL logs from replication lag. Resolution: Clear stuck replication slot (MTTR 390s).",
+    "text": "INC-12 (notification-svc): Message queue backlog / consumer prefetch bottleneck -> Root cause: Consumer prefetch set to 1000. Resolution: Reduce prefetch to 50 (MTTR 310s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
-    "provenance_source": "danluu:post-mortems",
-    "mttr_seconds": 390
+    "provenance_source": "loghub:OpenStack",
+    "mttr_seconds": 310
   },
   {
     "id": "exp-inc-13",
     "incident_key": "INC-13",
-    "bank_id": "org:acme-fintech:service:checkout-api",
+    "bank_id": "org:acme-fintech:service:order-router",
     "type": "experience",
-    "text": "INC-13 (checkout-api): ERR_DNS_RESOLUTION spikes -> Root cause: CoreDNS pod throttled by CPU limit. Resolution: Increase CoreDNS CPU limit to 500m (MTTR 280s).",
+    "text": "INC-13 (order-router): TLS handshake & ERR_DNS_RESOLUTION spikes -> Root cause: Target partner deprecated TLS 1.1 while client pinned TLS 1.1. Resolution: Upgrade outbound HTTP client to TLS 1.3 (MTTR 280s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
-    "provenance_source": "loghub:OpenStack",
+    "provenance_source": "danluu:post-mortems",
     "mttr_seconds": 280
   },
   {
     "id": "exp-inc-14",
     "incident_key": "INC-14",
-    "bank_id": "org:acme-fintech:service:llm-gateway",
+    "bank_id": "org:acme-fintech:service:inventory-svc",
     "type": "experience",
-    "text": "INC-14 (llm-gateway): 400 Bad Request tool-call error -> Root cause: Groq OSS model emitted malformed JSON. Resolution: Trigger structured JSON retry fallback (MTTR 190s).",
+    "text": "INC-14 (inventory-svc): Read-replica lag & WAL disk pressure (98% full) -> Root cause: Unrotated WAL logs from orphaned replication slot. Resolution: Drop stuck replication slot and verify WAL archive (MTTR 390s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "loghub:HDFS",
-    "mttr_seconds": 190
+    "mttr_seconds": 390
   },
   {
     "id": "exp-inc-15",
     "incident_key": "INC-15",
-    "bank_id": "org:acme-fintech:service:payment-gw",
+    "bank_id": "org:acme-fintech:service:payment-worker",
     "type": "experience",
-    "text": "INC-15 (payment-gw): StripeWebhookSigError on checkout -> Root cause: Old webhook secret cached in env. Resolution: Rotate STRIPE_WEBHOOK_SECRET (MTTR 210s).",
+    "text": "INC-15 (payment-worker): StripeWebhookSigError on webhook verification -> Root cause: Old webhook secret cached in worker env. Resolution: Rotate STRIPE_WEBHOOK_SECRET and reload worker env (MTTR 210s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "danluu:post-mortems",
     "mttr_seconds": 210
@@ -152,9 +167,10 @@
   {
     "id": "exp-inc-16",
     "incident_key": "INC-16",
-    "bank_id": "org:acme-fintech:service:k8s-ingress",
+    "bank_id": "org:acme-fintech:service:auth-gateway",
     "type": "experience",
-    "text": "INC-16 (k8s-ingress): 502 Bad Gateway on /v2/export -> Root cause: Ingress timeout mismatch (5s). Resolution: Raise proxy-read-timeout to 30s (MTTR 45s).",
+    "text": "INC-16 (auth-gateway): Pod OOMKilled & 502 timeout recurrence on /v2/export -> Root cause: Ingress timeout mismatch (5s) + missing memory limit guard. Resolution: Raise proxy-read-timeout to 30s and cap worker buffer (MTTR 45s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "loghub:OpenStack",
     "mttr_seconds": 45
@@ -162,9 +178,10 @@
   {
     "id": "exp-inc-17",
     "incident_key": "INC-17",
-    "bank_id": "org:acme-fintech:service:session-svc",
+    "bank_id": "org:acme-fintech:service:file-storage",
     "type": "experience",
-    "text": "INC-17 (session-svc): High Redis eviction rate -> Root cause: maxmemory-policy set to noeviction. Resolution: Switch policy to allkeys-lru (MTTR 260s).",
+    "text": "INC-17 (file-storage): Disk IOPS throttling & Redis eviction storm -> Root cause: Redis maxmemory-policy set to noeviction. Resolution: Switch policy to allkeys-lru (MTTR 260s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "loghub:HDFS",
     "mttr_seconds": 260
@@ -172,11 +189,23 @@
   {
     "id": "exp-inc-18",
     "incident_key": "INC-18",
-    "bank_id": "org:acme-fintech:service:ci-runner",
+    "bank_id": "org:acme-fintech:service:notification-svc",
     "type": "experience",
-    "text": "INC-18 (ci-runner): Docker build No space left on device -> Root cause: BuildKit cache never pruned. Resolution: Run docker builder prune --keep-storage=10GB (MTTR 180s).",
+    "text": "INC-18 (notification-svc): External 429 rate limit & runner cache exhaustion -> Root cause: Missing token-bucket throttle and unpruned artifact cache. Resolution: Enable token-bucket throttle and prune stale cache (MTTR 180s).",
+    "outcome_status": "RESOLVED",
     "trust_score": 0.92,
     "provenance_source": "danluu:post-mortems",
     "mttr_seconds": 180
+  },
+  {
+    "id": "exp-inc-02-failed-attempt",
+    "incident_key": "INC-02",
+    "bank_id": "org:acme-fintech:service:checkout-api",
+    "type": "experience",
+    "text": "INC-02 failed attempt: Blind pod restart on Checkout-API did NOT clear Postgres pool lock; concurrent index on orders(user_id) was required.",
+    "outcome_status": "FAILED_REMEDIATION",
+    "trust_score": 0.94,
+    "provenance_source": "danluu:post-mortems",
+    "mttr_seconds": 600
   }
 ]

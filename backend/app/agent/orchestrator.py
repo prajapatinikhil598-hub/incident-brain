@@ -11,6 +11,11 @@ from app.agent.groq_client import get_groq_gateway
 from app.agent.memory_defense import scrub_telemetry
 from app.agent.tools import classify_command
 from app.data.fault_injector import load_demo_payload
+from app.db.repo import (
+    persist_incident_event,
+    persist_incident_ingest,
+    persist_incident_status_and_action,
+)
 from app.memory.hindsight_svc import get_hindsight_service
 from app.memory.schemas import TriageDecisionSchema
 
@@ -68,6 +73,14 @@ class IncidentOrchestrator:
         }
         if session:
             session.events.append(event)
+        await persist_incident_event(
+            incident_id=incident_id,
+            step_index=event["step_index"],
+            actor=actor,
+            event_type=event_type,
+            payload=payload,
+            latency_ms=latency_ms,
+        )
         for queue in self.subscribers.get(incident_id, []):
             await queue.put(event)
 
@@ -76,11 +89,13 @@ class IncidentOrchestrator:
         external_key: str,
         service_name: str | None = None,
         agent_mode: str = "hindsight",
+        org_id: str | None = None,
     ) -> IncidentSession:
         """State 1: INGESTED_AND_SCRUBBED — run two-pass Memory Defense before any LLM/memory call."""
         payload = load_demo_payload(external_key)
         svc = service_name or payload["service_name"]
-        svc_bank, platform_bank = self.hindsight.bank_ids_for(svc)
+        svc_bank, platform_bank = self.hindsight.bank_ids_for(svc, org_id=org_id)
+        resolved_org = org_id or self.hindsight.settings.default_org_id
 
         scrub = scrub_telemetry(payload["raw_logs"])
         redaction_dicts = [
@@ -113,6 +128,23 @@ class IncidentOrchestrator:
             redactions=redaction_dicts,
         )
         self.sessions[incident_id] = session
+
+        await persist_incident_ingest(
+            incident_id=incident_id,
+            external_key=external_key,
+            bank_id=svc_bank,
+            org_id=resolved_org,
+            service_name=svc,
+            severity=payload["severity"],
+            title=payload["title"],
+            symptom_summary=payload.get("symptom_summary", payload["title"]),
+            raw_logs=payload["raw_logs"],
+            sanitized_logs=scrub.sanitized_text,
+            recent_pr_diff=payload.get("recent_pr_diff"),
+            metrics_snapshot=payload.get("metrics_snapshot", {}),
+            agent_mode=agent_mode,
+            redactions=redaction_dicts,
+        )
 
         await self._emit(
             incident_id,
@@ -243,6 +275,7 @@ class IncidentOrchestrator:
         }
         session.pending_action = action
         session.status = "AWAITING_HITL"
+        await persist_incident_status_and_action(incident_id=incident_id, status="AWAITING_HITL", action=action)
         await self._emit(incident_id, "hitl.requested", "@RunbookCommander", action)
 
     async def submit_feedback(
@@ -258,6 +291,7 @@ class IncidentOrchestrator:
 
         if not approved and not correction_note:
             session.status = "FAILED_REMEDIATION"
+            await persist_incident_status_and_action(incident_id=incident_id, status="FAILED_REMEDIATION")
             await self._emit(
                 incident_id,
                 "incident.verified",
@@ -302,6 +336,14 @@ class IncidentOrchestrator:
         )
         await asyncio.sleep(0.3)
         session.status = "RESOLVED"
+        await persist_incident_status_and_action(
+            incident_id=incident_id,
+            status="RESOLVED",
+            mttr_seconds=elapsed,
+            human_corrections_count=session.human_corrections_count,
+            resolution_actual=resolution,
+            root_cause_actual=root_cause,
+        )
 
         await self._emit(
             incident_id,

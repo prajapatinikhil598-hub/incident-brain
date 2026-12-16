@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, Real, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, REAL, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -34,7 +34,7 @@ class MemoryRecord(Base):
     context: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     document_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     mentioned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
-    trust_score: Mapped[float] = mapped_column(Real, default=0.70)
+    trust_score: Mapped[float] = mapped_column(REAL, default=0.70)
     provenance_source: Mapped[str] = mapped_column(String(128), nullable=False)
     human_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     access_count: Mapped[int] = mapped_column(Integer, default=0)

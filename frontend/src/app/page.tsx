@@ -10,6 +10,7 @@ import type { TemprTrace } from "@/components/TemprTracePanel";
 import { API_BASE, subscribeIncidentStream, type ContractCEvent } from "@/lib/sse-client";
 
 const DEFAULT_BANK = "org:acme-fintech:platform:core";
+const DEFAULT_ORG_HEADERS = { "X-Org-ID": "acme-fintech" };
 
 export default function HomePage() {
   const [agentMode, setAgentMode] = useState<"stateless" | "hindsight">("hindsight");
@@ -29,8 +30,10 @@ export default function HomePage() {
   const refreshInspector = useCallback(async () => {
     try {
       const [insResp, quotaResp] = await Promise.all([
-        fetch(`${API_BASE}/api/v1/memory/${encodeURIComponent(DEFAULT_BANK)}/inspector`),
-        fetch(`${API_BASE}/api/v1/telemetry/quota`),
+        fetch(`${API_BASE}/api/v1/memory/${encodeURIComponent(DEFAULT_BANK)}/inspector`, {
+          headers: DEFAULT_ORG_HEADERS,
+        }),
+        fetch(`${API_BASE}/api/v1/telemetry/quota`, { headers: DEFAULT_ORG_HEADERS }),
       ]);
       if (insResp.ok) {
         const data = await insResp.json();
@@ -60,7 +63,7 @@ export default function HomePage() {
 
     const createRes = await fetch(`${API_BASE}/api/v1/incidents`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
       body: JSON.stringify({ external_key: externalKey, agent_mode: agentMode }),
     });
     const created = (await createRes.json()) as ActiveIncident;
@@ -81,7 +84,7 @@ export default function HomePage() {
 
     await fetch(`${API_BASE}/api/v1/incidents/${created.incident_id}/triage`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
       body: JSON.stringify({ agent_mode: agentMode, bank_id: DEFAULT_BANK }),
     });
     refreshInspector();
@@ -94,7 +97,7 @@ export default function HomePage() {
     }
     const res = await fetch(`${API_BASE}/api/v1/incidents/${incident.incident_id}/feedback`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
       body: JSON.stringify({ approved, correction_note: correctionNote }),
     });
     if (res.ok && incident.external_key === "INC-20") {
@@ -105,7 +108,10 @@ export default function HomePage() {
 
   const handleReset = async () => {
     closeStreamRef.current?.();
-    await fetch(`${API_BASE}/api/v1/demo/reset`, { method: "POST" });
+    await fetch(`${API_BASE}/api/v1/demo/reset`, {
+      method: "POST",
+      headers: DEFAULT_ORG_HEADERS,
+    });
     setIncident(null);
     setEvents([]);
     setTemprTrace(null);

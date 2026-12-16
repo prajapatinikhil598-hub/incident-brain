@@ -9,6 +9,8 @@ import httpx
 
 from app.config import get_settings
 from app.data.fault_injector import (
+    load_experiences,
+    load_hindsight_retain_payloads,
     load_mental_models,
     load_observations,
     load_seed_incidents,
@@ -60,7 +62,7 @@ class HindsightService:
             self._memories[platform_bank].append(card)
             self._memories[svc_bank].append(card)
 
-        # Pre-seeded world facts, observations & mental models from backend/seeds/
+        # Pre-seeded world facts (including temporal superseding metadata), experiences, observations & mental models
         for wf in load_world_facts():
             card = MemoryCard(
                 id=wf["id"],
@@ -70,10 +72,28 @@ class HindsightService:
                 trust_score=wf.get("trust_score", 0.95),
                 provenance_source=wf.get("provenance_source", "infra_manifest"),
                 proof_count=1,
-                freshness_trend="stable",
+                freshness_trend="stale" if wf.get("superseded_by") else "stable",
+                valid_from=wf.get("valid_from", datetime.now(timezone.utc).isoformat()),
+                valid_to=wf.get("valid_to"),
+                superseded_by=wf.get("superseded_by"),
             )
             self._memories.setdefault(wf["bank_id"], []).append(card)
             if wf["bank_id"] != platform_bank:
+                self._memories[platform_bank].append(card)
+
+        for exp in load_experiences():
+            if exp.get("outcome_status") == "FAILED_REMEDIATION":
+                card = MemoryCard(
+                    id=exp["id"],
+                    bank_id=exp["bank_id"],
+                    type="experience",
+                    text=exp["text"],
+                    trust_score=exp.get("trust_score", 0.94),
+                    provenance_source=exp.get("provenance_source", "danluu:post-mortems"),
+                    proof_count=1,
+                    freshness_trend="stable",
+                )
+                self._memories.setdefault(exp["bank_id"], []).append(card)
                 self._memories[platform_bank].append(card)
 
         for obs in load_observations():
@@ -168,6 +188,8 @@ class HindsightService:
             if card.id in seen_ids:
                 continue
             seen_ids.add(card.id)
+            if card.superseded_by is not None or card.valid_to is not None:
+                continue
             text_lower = card.text.lower()
             overlap = sum(1 for term in q_terms if term in text_lower)
             if overlap == 0 and "redis" not in text_lower:
@@ -315,6 +337,32 @@ class HindsightService:
             return {"proof_count": proof_count, "mental_model": "mm-checkout-redis-runbook"}
 
         return {"proof_count": 1, "mental_model": None}
+
+    async def seed_live_hindsight(self) -> dict[str, Any]:
+        """Push backend/seeds/hindsight_retain_payloads.json into live Hindsight server."""
+        payloads = load_hindsight_retain_payloads()
+        if not payloads:
+            return {"pushed": 0, "reachable": False}
+
+        platform_bank = self.settings.default_bank_id
+        items = [
+            {
+                "content": p["content"],
+                "document_id": p["document_id"],
+                "context": p.get("context") if isinstance(p.get("context"), str) else "",
+                "metadata": p.get("metadata", {}),
+            }
+            for p in payloads
+        ]
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(
+                    f"{self.base_url()}/v1/default/banks/{platform_bank}/memories",
+                    json={"items": items, "async": True},
+                )
+                return {"pushed": len(items), "reachable": resp.status_code < 400, "status_code": resp.status_code}
+        except Exception as exc:
+            return {"pushed": 0, "reachable": False, "error": str(exc)}
 
     def get_inspector_payload(self, bank_id: str, filter_type: str = "all") -> dict[str, Any]:
         pool = self._memories.get(self.settings.default_bank_id, []) + self._memories.get(bank_id, [])

@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from app.agent.groq_client import get_groq_gateway
 from app.agent.orchestrator import get_orchestrator
 from app.data.fault_injector import get_seed_manifest
+from app.db.repo import reset_live_demo_db
 
 router = APIRouter(tags=["demo"])
 
@@ -19,6 +20,7 @@ class ResetRequest(BaseModel):
 async def reset_demo(req: ResetRequest | None = None) -> dict:
     orch = get_orchestrator()
     orch.reset_demo()
+    await reset_live_demo_db()
     return {
         "status": "reset_complete",
         "scenario": req.scenario if req else "checkout_redis_cascade",
@@ -45,8 +47,10 @@ async def reload_seeds() -> dict:
     """Reload baseline seed memories from backend/seeds/ into Hindsight/local mirror."""
     orch = get_orchestrator()
     orch.reset_demo()
+    live_sync = await orch.hindsight.seed_live_hindsight()
     manifest = get_seed_manifest()
     return {
         "status": "seeds_reloaded",
         "counts": manifest["counts"],
+        "hindsight_live_sync": live_sync,
     }

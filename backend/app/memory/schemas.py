@@ -28,6 +28,9 @@ class MemoryCard(BaseModel):
     proof_count: int = 1
     freshness_trend: Literal["new", "strengthening", "stable", "weakening", "stale"] = "new"
     supporting_quotes: list[str] = Field(default_factory=list)
+    valid_from: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    valid_to: str | None = None
+    superseded_by: str | None = None
     timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 

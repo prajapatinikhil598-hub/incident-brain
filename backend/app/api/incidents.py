@@ -5,10 +5,11 @@ import json
 from collections.abc import AsyncGenerator
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
+from app.api.deps import assert_bank_in_org, resolve_org_id
 from app.agent.orchestrator import get_orchestrator
 
 router = APIRouter(prefix="/api/v1/incidents", tags=["incidents"])
@@ -32,13 +33,17 @@ class FeedbackRequest(BaseModel):
 
 
 @router.post("", status_code=201)
-async def create_incident(req: CreateIncidentRequest) -> dict:
+async def create_incident(
+    req: CreateIncidentRequest,
+    org_id: str = Depends(resolve_org_id),
+) -> dict:
     orch = get_orchestrator()
     try:
         session = await orch.ingest_incident(
             external_key=req.external_key,
             service_name=req.service_name,
             agent_mode=req.agent_mode,
+            org_id=org_id,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -62,10 +67,13 @@ async def start_triage(
     incident_id: str,
     req: StartTriageRequest,
     background_tasks: BackgroundTasks,
+    org_id: str = Depends(resolve_org_id),
 ) -> dict:
     orch = get_orchestrator()
     if incident_id not in orch.sessions:
         raise HTTPException(status_code=404, detail="Incident not found")
+    if req.bank_id:
+        assert_bank_in_org(req.bank_id, org_id)
 
     background_tasks.add_task(orch.run_triage, incident_id, req.agent_mode)
     return {
