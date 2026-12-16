@@ -3,6 +3,7 @@
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "vector";
+CREATE SCHEMA IF NOT EXISTS hindsight;
 
 -- ============================================================================
 -- LAYER 1: HINDSIGHT-ALIGNED MEMORY & GOVERNANCE SCHEMA

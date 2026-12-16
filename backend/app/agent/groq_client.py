@@ -1,5 +1,6 @@
 """Groq multi-model fallback gateway with Pydantic validation and free-tier quota telemetry."""
 
+import inspect
 import json
 import re
 import time
@@ -137,7 +138,8 @@ class GroqGateway:
                     max_tokens=1024,
                 )
                 self._update_rate_headers(raw_resp.headers)
-                completion = raw_resp.parse()
+                parsed_resp = raw_resp.parse()
+                completion = await parsed_resp if inspect.isawaitable(parsed_resp) else parsed_resp
                 self.telemetry.total_requests += 1
                 if completion.usage:
                     self.telemetry.total_prompt_tokens += completion.usage.prompt_tokens or 0

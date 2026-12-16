@@ -27,8 +27,9 @@ services:
     environment:
       HINDSIGHT_API_LLM_PROVIDER: groq
       HINDSIGHT_API_LLM_API_KEY: ${GROQ_API_KEY:-}
-      HINDSIGHT_API_LLM_MODEL: ${GROQ_FAST_FALLBACK_MODEL:-llama-3.3-70b-versatile}
+      HINDSIGHT_API_LLM_MODEL: ${GROQ_FAST_FALLBACK_MODEL:-openai/gpt-oss-20b}
       HINDSIGHT_API_DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-incidentbrain}
+      HINDSIGHT_API_DATABASE_SCHEMA: hindsight
     ports:
       - "8888:8888"
     healthcheck:

@@ -16,7 +16,7 @@
 4. **Tiered Blast-Radius Guardrails & HITL**
    - `TIER-0` (read-only), `TIER-1` (config rollback — requires HITL approval), `TIER-2` (blocked/destructive).
 5. **Free-Tier LLM & Quota Telemetry**
-   - Cascade: `openai/gpt-oss-120b` → `qwen/qwen3-32b` → `llama-3.3-70b-versatile` → `llama-3.1-8b-instant` → `gemini-2.5-flash`.
+   - Cascade: `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b` → `gemini-2.5-flash`.
 
 ---
 
