@@ -120,6 +120,10 @@ class GroqGateway:
 
         now = time.monotonic()
         last_error: Exception | None = None
+        schema_prompt = (
+            f"{system_prompt}\n"
+            f"Respond ONLY with a valid JSON object matching this schema: {json.dumps(schema.model_json_schema())}"
+        )
 
         for idx, model in enumerate(self._model_cascade()):
             cooldown_until = self.telemetry.model_cooldowns.get(model, 0.0)
@@ -131,11 +135,12 @@ class GroqGateway:
                 raw_resp = await self._client.chat.completions.with_raw_response.create(
                     model=model,
                     messages=[
-                        {"role": "system", "content": system_prompt},
+                        {"role": "system", "content": schema_prompt},
                         {"role": "user", "content": user_prompt},
                     ],
                     temperature=0.1,
                     max_tokens=1024,
+                    response_format={"type": "json_object"},
                 )
                 self._update_rate_headers(raw_resp.headers)
                 parsed_resp = raw_resp.parse()

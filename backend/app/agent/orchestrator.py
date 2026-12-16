@@ -196,7 +196,7 @@ class IncidentOrchestrator:
 
         # Hindsight mode: 0ms Mental Model boot + TEMPR 4-channel recall
         mental_models = self.hindsight.read_mental_models(session.bank_id)
-        tempr = self.hindsight.recall_tempr(
+        tempr = await self.hindsight.recall_tempr_live(
             session.bank_id,
             f"{session.service_name} {session.sanitized_logs} {session.recent_pr_diff or ''}",
             max_tokens=2000,
@@ -246,7 +246,8 @@ class IncidentOrchestrator:
             llm_out, model_used = await self.groq.generate_structured(
                 system_prompt=(
                     "You are @RunbookCommander in IncidentBrain. "
-                    "Analyze the sanitized telemetry and Hindsight TEMPR context, then output JSON."
+                    "Analyze the sanitized telemetry and Hindsight TEMPR context. "
+                    "For proposed_command, choose one of: rollback_config, flush_stale_keys, check_redis_pool, get_pr_diff, read_service_logs."
                 ),
                 user_prompt=(
                     f"Incident: {session.external_key} ({session.service_name})\n"

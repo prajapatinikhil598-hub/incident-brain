@@ -33,5 +33,5 @@ async def recall_trace(
 ) -> dict:
     assert_bank_in_org(bank_id, org_id)
     svc = get_hindsight_service()
-    trace = svc.recall_tempr(bank_id=bank_id, query=req.query, max_tokens=req.max_tokens)
+    trace = await svc.recall_tempr_live(bank_id=bank_id, query=req.query, max_tokens=req.max_tokens)
     return trace.model_dump()

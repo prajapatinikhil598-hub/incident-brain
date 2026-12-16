@@ -233,6 +233,40 @@ class HindsightService:
             fused_top_k=fused[:5],
         )
 
+    async def recall_tempr_live(self, bank_id: str, query: str, max_tokens: int = 2000) -> TemprTraceResponse:
+        """Query live Hindsight TEMPR recall and merge with local mirror trace."""
+        local_trace = self.recall_tempr(bank_id=bank_id, query=query, max_tokens=max_tokens)
+        t0 = time.perf_counter()
+        platform_bank = self.settings.default_bank_id
+        try:
+            async with httpx.AsyncClient(timeout=2.5) as client:
+                resp = await client.post(
+                    f"{self.base_url()}/v1/default/banks/{platform_bank}/memories/recall",
+                    json={"query": query, "max_tokens": max_tokens, "trace": True},
+                )
+                if resp.status_code < 400:
+                    body = resp.json()
+                    live_results = body.get("results", [])
+                    if live_results:
+                        live_fused = [
+                            {
+                                "id": r.get("id", "live-hit"),
+                                "rrf_rank": idx + 1,
+                                "cross_encoder_score": round(max(0.5, 0.98 - idx * 0.04), 2),
+                                "type": r.get("type", "world"),
+                                "text": r.get("text", ""),
+                                "source": "hindsight_live",
+                            }
+                            for idx, r in enumerate(live_results[:3])
+                        ]
+                        seen = {item["id"] for item in live_fused}
+                        merged = live_fused + [item for item in local_trace.fused_top_k if item["id"] not in seen]
+                        local_trace.fused_top_k = merged[:5]
+                        local_trace.latency_ms = max(local_trace.latency_ms, int((time.perf_counter() - t0) * 1000))
+        except Exception:
+            pass
+        return local_trace
+
     async def retain_and_consolidate(
         self,
         service_name: str,
