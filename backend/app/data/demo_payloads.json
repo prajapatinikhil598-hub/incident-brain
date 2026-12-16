@@ -1,0 +1,24 @@
+{
+  "INC-19": {
+    "external_key": "INC-19",
+    "service_name": "checkout-api",
+    "severity": "SEV-1",
+    "title": "Checkout-API returning HTTP 503 (58% error rate)",
+    "symptom_summary": "ERR_POOL_EXHAUSTED connecting to redis-cluster-prod:6379",
+    "raw_logs": "[ERROR] checkout-api: ERR_POOL_EXHAUSTED connecting to redis-cluster-prod:6379\n[DEBUG] auth_header=Bearer ghp_9x8F7kL2mPqR4sT6vW8yZ0aBcDeFgHiJkLmN",
+    "recent_pr_diff": "PR #412 (merged 22m ago): redis.conf -> max_clients: 500 => 50",
+    "root_cause_actual": "PR #412 lowered Redis-Cluster-Prod max_clients from 500 to 50",
+    "resolution_actual": "Rollback PR #412 max_clients to 500 and flush stale keys"
+  },
+  "INC-20": {
+    "external_key": "INC-20",
+    "service_name": "payment-worker",
+    "severity": "SEV-1",
+    "title": "Payment-Worker job queue stalled (Redis connection timeout)",
+    "symptom_summary": "Timeout waiting for connection from redis-cluster-prod:6379",
+    "raw_logs": "[WARN] payment-worker: Timeout waiting for connection from redis-cluster-prod:6379 (2 weeks after INC-19)",
+    "recent_pr_diff": "PR #448 (merged 10m ago): worker-config -> redis_pool_override=50",
+    "root_cause_actual": "PR #448 set redis_pool_override=50 on shared Redis-Cluster-Prod",
+    "resolution_actual": "Rollback PR #448 redis_pool_override and flush stale keys"
+  }
+}

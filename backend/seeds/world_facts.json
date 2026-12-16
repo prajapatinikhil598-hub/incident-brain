@@ -1,0 +1,63 @@
+[
+  {
+    "id": "wf-redis-cluster-prod",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "world",
+    "text": "redis-cluster-prod:6379 is shared by checkout-api and payment-worker with baseline max_clients=500.",
+    "trust_score": 0.98,
+    "provenance_source": "infra_manifest",
+    "entities": [
+      "redis-cluster-prod",
+      "checkout-api",
+      "payment-worker"
+    ]
+  },
+  {
+    "id": "wf-auth-jwks-ttl",
+    "bank_id": "org:acme-fintech:service:auth-service",
+    "type": "world",
+    "text": "auth-service caches JWKS public keys in Redis; safe TTL is <= 60s during key rotation.",
+    "trust_score": 0.96,
+    "provenance_source": "danluu:post-mortems",
+    "entities": [
+      "auth-service",
+      "redis-cluster-prod"
+    ]
+  },
+  {
+    "id": "wf-k8s-ingress-timeout",
+    "bank_id": "org:acme-fintech:service:k8s-ingress",
+    "type": "world",
+    "text": "nginx-ingress /v2/* routes require proxy-read-timeout >= 30s to accommodate upstream report generation.",
+    "trust_score": 0.95,
+    "provenance_source": "infra_manifest",
+    "entities": [
+      "k8s-ingress",
+      "nginx-ingress"
+    ]
+  },
+  {
+    "id": "wf-openstack-nova-limits",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "world",
+    "text": "OpenStack Nova compute nodes require explicit memory/disk/vcpu claims; unlimited defaults risk OOM Exit 137.",
+    "trust_score": 0.92,
+    "provenance_source": "loghub:OpenStack",
+    "entities": [
+      "media-worker",
+      "ci-runner"
+    ]
+  },
+  {
+    "id": "wf-hdfs-block-replication",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "world",
+    "text": "HDFS DataNode block replication and Postgres WAL retention require >= 20% free disk headroom.",
+    "trust_score": 0.93,
+    "provenance_source": "loghub:HDFS",
+    "entities": [
+      "inventory-db",
+      "analytics-etl"
+    ]
+  }
+]

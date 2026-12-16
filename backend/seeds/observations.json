@@ -1,0 +1,57 @@
+[
+  {
+    "id": "obs-auth-jwks",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "observation",
+    "text": "auth-service HTTP 401 spikes after key rotation trace to stale 3600s JWKS Redis cache.",
+    "trust_score": 0.96,
+    "provenance_source": "hindsight_consolidation",
+    "proof_count": 2,
+    "freshness_trend": "strengthening",
+    "supporting_quotes": [
+      "INC-01: Stale JWKS cache TTL (3600s)",
+      "INC-10: Same stale JWKS cache after key rotate"
+    ]
+  },
+  {
+    "id": "obs-ingress-502",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "observation",
+    "text": "nginx-ingress 502 Bad Gateway on /v2/* correlates with proxy-read-timeout=5s < upstream latency.",
+    "trust_score": 0.95,
+    "provenance_source": "hindsight_consolidation",
+    "proof_count": 2,
+    "freshness_trend": "strengthening",
+    "supporting_quotes": [
+      "INC-06: Ingress timeout 5s < upstream 12s",
+      "INC-16: Same ingress timeout mismatch (5s)"
+    ]
+  },
+  {
+    "id": "obs-openstack-oom",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "observation",
+    "text": "Unbounded container/VM memory allocation causes OOMKilled (Exit 137) under burst payloads.",
+    "trust_score": 0.9,
+    "provenance_source": "loghub:OpenStack",
+    "proof_count": 1,
+    "freshness_trend": "stable",
+    "supporting_quotes": [
+      "INC-03 + OpenStack template: nova-api.log.1.2017-05-16_13:53:08 2017-05-16 00:00:00.008 25746 INFO nova.osapi_compute.wsgi.server [req-38101a0b-2096-"
+    ]
+  },
+  {
+    "id": "obs-hdfs-disk-wal",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "observation",
+    "text": "Block/WAL accumulation without pruning drives primary storage >95% and blocks writes.",
+    "trust_score": 0.91,
+    "provenance_source": "loghub:HDFS",
+    "proof_count": 2,
+    "freshness_trend": "stable",
+    "supporting_quotes": [
+      "INC-12: Unrotated WAL logs from replication lag",
+      "HDFS sample: 081109 203615 148 INFO dfs.DataNode$PacketResponder: PacketResponder 1 for block blk_38865049064139660 terminating"
+    ]
+  }
+]

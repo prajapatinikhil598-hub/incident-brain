@@ -1,0 +1,38 @@
+[
+  {
+    "id": "mm-ingress-runbook",
+    "slug": "k8s-ingress-502-timeout",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "mental_model",
+    "question": "How to resolve k8s-ingress 502 Bad Gateway on /v2/* routes?",
+    "text": "k8s-ingress 502 Bad Gateway on /v2/* -> verify proxy-read-timeout >= 30s.",
+    "trust_score": 0.98,
+    "provenance_source": "mental_model",
+    "proof_count": 2,
+    "freshness_trend": "stable"
+  },
+  {
+    "id": "mm-auth-jwks-flush",
+    "slug": "auth-jwks-key-rotation",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "mental_model",
+    "question": "Why do HTTP 401 spikes occur immediately after JWT key rotation?",
+    "text": "auth-service 401 spike post-rotation -> flush Redis JWKS key and enforce TTL <= 60s.",
+    "trust_score": 0.97,
+    "provenance_source": "mental_model",
+    "proof_count": 2,
+    "freshness_trend": "strengthening"
+  },
+  {
+    "id": "mm-secret-redaction-policy",
+    "slug": "memory-defense-secret-guard",
+    "bank_id": "org:acme-fintech:platform:core",
+    "type": "mental_model",
+    "question": "How should raw telemetry containing tokens or webhook secrets be handled?",
+    "text": "Always run two-pass Memory Defense redaction (AWS/GitHub/Stripe/Bearer) before LLM or Hindsight retain().",
+    "trust_score": 0.99,
+    "provenance_source": "mental_model",
+    "proof_count": 2,
+    "freshness_trend": "stable"
+  }
+]

@@ -1,0 +1,200 @@
+[
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-01",
+    "content": "INC-01 [auth-service]: HTTP 401 spike after key rotation. Root cause: Stale JWKS cache TTL (3600s). Resolution: Flush Redis JWKS key; set TTL 60s.",
+    "context": {
+      "incident_key": "INC-01",
+      "service_name": "auth-service",
+      "severity": "SEV-2",
+      "provenance": "loghub:OpenStack"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-02",
+    "content": "INC-02 [orders-api]: DeadlockDetected on orders table. Root cause: Unindexed user_id migration. Resolution: Add concurrent index on orders(user_id).",
+    "context": {
+      "incident_key": "INC-02",
+      "service_name": "orders-api",
+      "severity": "SEV-1",
+      "provenance": "loghub:HDFS"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-03",
+    "content": "INC-03 [media-worker]: OOMKilled (Exit 137) on image upload. Root cause: Unbounded Pillow image resize. Resolution: Cap worker memory + stream chunks.",
+    "context": {
+      "incident_key": "INC-03",
+      "service_name": "media-worker",
+      "severity": "SEV-2",
+      "provenance": "danluu:post-mortems"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-04",
+    "content": "INC-04 [search-svc]: HTTP 429 from vector store. Root cause: Missing client-side rate limiter. Resolution: Enable exponential backoff + jitter.",
+    "context": {
+      "incident_key": "INC-04",
+      "service_name": "search-svc",
+      "severity": "SEV-2",
+      "provenance": "loghub:OpenStack"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-05",
+    "content": "INC-05 [billing-cron]: Duplicate invoice emails sent. Root cause: Missing idempotency key on retry. Resolution: Add invoice_id lock in Postgres.",
+    "context": {
+      "incident_key": "INC-05",
+      "service_name": "billing-cron",
+      "severity": "SEV-2",
+      "provenance": "loghub:HDFS"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-06",
+    "content": "INC-06 [k8s-ingress]: 502 Bad Gateway on /v2/* routes. Root cause: Ingress timeout 5s < upstream 12s. Resolution: Raise proxy-read-timeout to 30s.",
+    "context": {
+      "incident_key": "INC-06",
+      "service_name": "k8s-ingress",
+      "severity": "SEV-1",
+      "provenance": "danluu:post-mortems"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-07",
+    "content": "INC-07 [notif-queue]: RabbitMQ queue depth > 100k. Root cause: Consumer prefetch set to 1000. Resolution: Reduce prefetch to 50.",
+    "context": {
+      "incident_key": "INC-07",
+      "service_name": "notif-queue",
+      "severity": "SEV-2",
+      "provenance": "loghub:OpenStack"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-08",
+    "content": "INC-08 [analytics-etl]: S3 AccessDenied at 02:00 UTC. Root cause: IAM role session expired mid-job. Resolution: Refresh STS credentials per batch.",
+    "context": {
+      "incident_key": "INC-08",
+      "service_name": "analytics-etl",
+      "severity": "SEV-2",
+      "provenance": "loghub:HDFS"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-09",
+    "content": "INC-09 [catalog-api]: p99 latency > 4s on /products. Root cause: N+1 query in /products endpoint. Resolution: Add selectinload eager fetch.",
+    "context": {
+      "incident_key": "INC-09",
+      "service_name": "catalog-api",
+      "severity": "SEV-2",
+      "provenance": "danluu:post-mortems"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-10",
+    "content": "INC-10 [auth-service]: HTTP 401 on mobile clients. Root cause: Stale JWKS cache after key rotate. Resolution: Flush Redis JWKS key.",
+    "context": {
+      "incident_key": "INC-10",
+      "service_name": "auth-service",
+      "severity": "SEV-2",
+      "provenance": "loghub:OpenStack"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-11",
+    "content": "INC-11 [webhook-gw]: Outbound webhooks timing out. Root cause: Target partner TLS 1.1 deprecated. Resolution: Upgrade outbound HTTP client to TLS 1.3.",
+    "context": {
+      "incident_key": "INC-11",
+      "service_name": "webhook-gw",
+      "severity": "SEV-3",
+      "provenance": "loghub:HDFS"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-12",
+    "content": "INC-12 [inventory-db]: Disk usage 98% on primary. Root cause: Unrotated WAL logs from replication lag. Resolution: Clear stuck replication slot.",
+    "context": {
+      "incident_key": "INC-12",
+      "service_name": "inventory-db",
+      "severity": "SEV-1",
+      "provenance": "danluu:post-mortems"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-13",
+    "content": "INC-13 [checkout-api]: ERR_DNS_RESOLUTION spikes. Root cause: CoreDNS pod throttled by CPU limit. Resolution: Increase CoreDNS CPU limit to 500m.",
+    "context": {
+      "incident_key": "INC-13",
+      "service_name": "checkout-api",
+      "severity": "SEV-2",
+      "provenance": "loghub:OpenStack"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-14",
+    "content": "INC-14 [llm-gateway]: 400 Bad Request tool-call error. Root cause: Groq OSS model emitted malformed JSON. Resolution: Trigger structured JSON retry fallback.",
+    "context": {
+      "incident_key": "INC-14",
+      "service_name": "llm-gateway",
+      "severity": "SEV-2",
+      "provenance": "loghub:HDFS"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-15",
+    "content": "INC-15 [payment-gw]: StripeWebhookSigError on checkout. Root cause: Old webhook secret cached in env. Resolution: Rotate STRIPE_WEBHOOK_SECRET.",
+    "context": {
+      "incident_key": "INC-15",
+      "service_name": "payment-gw",
+      "severity": "SEV-2",
+      "provenance": "danluu:post-mortems"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-16",
+    "content": "INC-16 [k8s-ingress]: 502 Bad Gateway on /v2/export. Root cause: Ingress timeout mismatch (5s). Resolution: Raise proxy-read-timeout to 30s.",
+    "context": {
+      "incident_key": "INC-16",
+      "service_name": "k8s-ingress",
+      "severity": "SEV-1",
+      "provenance": "loghub:OpenStack"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-17",
+    "content": "INC-17 [session-svc]: High Redis eviction rate. Root cause: maxmemory-policy set to noeviction. Resolution: Switch policy to allkeys-lru.",
+    "context": {
+      "incident_key": "INC-17",
+      "service_name": "session-svc",
+      "severity": "SEV-2",
+      "provenance": "loghub:HDFS"
+    }
+  },
+  {
+    "bank_id": "org:acme-fintech:platform:core",
+    "document_id": "seed-inc-18",
+    "content": "INC-18 [ci-runner]: Docker build No space left on device. Root cause: BuildKit cache never pruned. Resolution: Run docker builder prune --keep-storage=10GB.",
+    "context": {
+      "incident_key": "INC-18",
+      "service_name": "ci-runner",
+      "severity": "SEV-3",
+      "provenance": "danluu:post-mortems"
+    }
+  }
+]
