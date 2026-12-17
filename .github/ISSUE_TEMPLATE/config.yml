@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Engineering Write-Up & Architecture
+    url: https://github.com/prajapatinikhil598-hub/incident-brain/blob/main/article.md
+    about: Read the full design write-up on Hindsight 4-network memory and TEMPR retrieval.
+  - name: Band AI War Room Walkthrough
+    url: https://github.com/prajapatinikhil598-hub/incident-brain/blob/main/docs/BAND_AI_WALKTHROUGH.md
+    about: Follow the step-by-step setup guide for Band Desktop and the local stack.

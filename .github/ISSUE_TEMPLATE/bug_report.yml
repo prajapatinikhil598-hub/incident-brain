@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a bug in the IncidentBrain backend, frontend, memory engine, or Band integration.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Backend (FastAPI / Orchestrator)
+        - Hindsight Memory / PostgreSQL
+        - Frontend (Next.js Control Plane)
+        - Band AI Desktop Bridge
+        - Docker / Scripts
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and observed error output.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `docker compose up -d postgres hindsight`
+        2. Trigger `INC-19` in Hindsight mode
+        3. Observe error...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS: Windows 11 / Ubuntu 24.04
+        - Python / uv / Node version:
+        - Hindsight mode: local / cloud

@@ -1,5 +1,8 @@
 # IncidentBrain — Self-Learning AI SRE Agent with Hindsight
 
+[![CI](https://github.com/prajapatinikhil598-hub/incident-brain/actions/workflows/ci.yml/badge.svg)](https://github.com/prajapatinikhil598-hub/incident-brain/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/prajapatinikhil598-hub/incident-brain/actions/workflows/codeql.yml/badge.svg)](https://github.com/prajapatinikhil598-hub/incident-brain/actions/workflows/codeql.yml)
+
 **IncidentBrain** is a deterministic, self-learning AI Incident Response & SRE Triage war room built for **HackwithHyderabad 4.0** (*"AI Agents That Learn Using Hindsight"*). It eliminates institutional outage amnesia by pairing **Hindsight** 4-network biomimetic memory (`World`, `Experience`, `Observation`, `Mental Model`), a 6-state finite state machine, two-pass **Memory Defense**, PostgreSQL 16 + `pgvector` persistence, Band AI Desktop multi-agent routing, and a **₹0 / \$0.00** free-tier LLM cascade (**Groq** + **Gemini** fallback).
 
 ![IncidentBrain Split-Screen UI](docs/incidentbrain_ui_snapshot.png)
@@ -57,7 +60,9 @@ incident-brain/
 │   └── pyproject.toml
 ├── frontend/               # Next.js 15 + Tailwind CSS Split-Screen Incident Console & Memory Inspector
 ├── scripts/                # Windows War Room & conflict-free full-stack PowerShell/CMD launchers
+├── .github/                # CI, CodeQL, Dependabot, issue templates & PR template
 ├── docs/                   # Demo video (.webm), UI snapshot (.png), screenshots/, Band AI guides & Submission Pack
+├── CONTRIBUTING.md         # Local setup, commit guidelines & PR checklist
 ├── article.md              # Engineering write-up on Hindsight 4-network memory & TEMPR cross-service triage
 ├── docker-compose.yml      # Postgres (pgvector + auto-seed), Hindsight server, Backend, Frontend
 └── .env.example
@@ -173,3 +178,5 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 | **Rangesh Gupta** | `rangeshsha@gmail.com` | PostgreSQL 16 + `pgvector` Schema, Loghub/SRE Seed Data, Fault Injection |
 | **Nikhil Prajapati** | `prajapatinikhil598@gmail.com` | Groq/Gemini Multi-LLM Router, JSON Repair, Two-Pass Memory Defense |
 | **Karan Rathod** | `karanrathod1707@gmail.com` | Next.js 15 Frontend, Memory Inspector, TEMPR Trace & Demo Scorecard |
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, commit conventions, and pull request guidelines.
