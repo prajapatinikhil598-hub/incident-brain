@@ -13,6 +13,8 @@
 
 ## Architecture & Key Capabilities
 
+![IncidentBrain Architecture](docs/screenshots/00-architecture-diagram.png)
+
 1. **6-State Deterministic Lifecycle**
    - `INGESTED_AND_SCRUBBED` → `TRIAGING` → `INVESTIGATING` → `AWAITING_HITL` → `EXECUTED_AND_VERIFIED` → `CONSOLIDATING` → `RESOLVED` (with explicit `FAILED_REMEDIATION` guard).
 2. **Dual-Scope Hindsight Memory + Live `pgvector` Isolation**
@@ -83,14 +85,20 @@ git sparse-checkout set OpenStack HDFS
 ## Quick Start
 
 ### 1. Environment Setup
-Copy `.env.example` to `.env` and set your `GROQ_API_KEY` (and optional `GEMINI_API_KEY`).
+Copy `.env.example` to `.env` and set your `GROQ_API_KEY` (and optional `GEMINI_API_KEY` / `GEMINI_API_KEYS`).
 
-### 2. Start PostgreSQL + Hindsight (Docker)
+### 2. Option A — Full Stack with Docker Compose
+```powershell
+docker compose up -d --build
+```
+
+### 3. Option B — Run Backend & Frontend Locally
+Start PostgreSQL + Hindsight in Docker:
 ```powershell
 docker compose up -d postgres hindsight
 ```
 
-### 3. Run Backend Locally (`uv`)
+Run the backend (`uv`):
 ```powershell
 cd backend
 uv sync
@@ -98,7 +106,7 @@ uv run pytest -v
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-### 4. Run Frontend Locally (`npm`)
+Run the frontend (`npm`):
 ```powershell
 cd frontend
 npm install
@@ -133,8 +141,10 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 
 ---
 
-## Team
-- **Uttam Maurya** (`uttammaurya7167@gmail.com`) — Hindsight Orchestrator, Multi-Agent Coordination, Consolidation Barrier
-- **Rangesh Gupta** — PostgreSQL 16 + `pgvector` Schema, Loghub/SRE Seed Data, Fault Injection
-- **Nikhil Prajapati** — Groq/Gemini Multi-LLM Router, JSON Repair, Two-Pass Memory Defense
-- **Karan Rathod** — Next.js 15 Frontend, Memory Inspector, TEMPR Trace & Demo Scorecard
+## Contributors
+| Name | Email | Focus Area |
+|---|---|---|
+| **Uttam Maurya** | `uttammaurya7167@gmail.com` | Hindsight Orchestrator, Multi-Agent Coordination, Consolidation Barrier |
+| **Rangesh Gupta** | `rangeshsha@gmail.com` | PostgreSQL 16 + `pgvector` Schema, Loghub/SRE Seed Data, Fault Injection |
+| **Nikhil Prajapati** | `prajapatinikhil598@gmail.com` | Groq/Gemini Multi-LLM Router, JSON Repair, Two-Pass Memory Defense |
+| **Karan Rathod** | — | Next.js 15 Frontend, Memory Inspector, TEMPR Trace & Demo Scorecard |
