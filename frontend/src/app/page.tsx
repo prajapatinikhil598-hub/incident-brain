@@ -25,6 +25,7 @@ export default function HomePage() {
   const [inc19Consolidated, setInc19Consolidated] = useState(false);
   const [correctionsCount, setCorrectionsCount] = useState(0);
   const [mttrLabel, setMttrLabel] = useState("18m -> <2s");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const closeStreamRef = useRef<(() => void) | null>(null);
 
   const refreshInspector = useCallback(async () => {
@@ -60,65 +61,92 @@ export default function HomePage() {
   const triggerIncident = async (externalKey: "INC-19" | "INC-20") => {
     closeStreamRef.current?.();
     setEvents([]);
+    setErrorMsg(null);
 
-    const createRes = await fetch(`${API_BASE}/api/v1/incidents`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
-      body: JSON.stringify({ external_key: externalKey, agent_mode: agentMode }),
-    });
-    const created = (await createRes.json()) as ActiveIncident;
-    setIncident(created);
-
-    closeStreamRef.current = subscribeIncidentStream(created.incident_id, (ev) => {
-      setEvents((prev) => [...prev, ev]);
-      if (ev.event_type === "hitl.requested" && ev.payload.tempr_trace) {
-        setTemprTrace(ev.payload.tempr_trace as TemprTrace);
+    try {
+      const createRes = await fetch(`${API_BASE}/api/v1/incidents`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
+        body: JSON.stringify({ external_key: externalKey, agent_mode: agentMode }),
+      });
+      if (!createRes.ok) {
+        throw new Error(`Failed to ingest ${externalKey} (${createRes.status})`);
       }
-      if (ev.event_type === "memory.consolidated") {
-        if (ev.payload.external_key === "INC-19") {
-          setInc19Consolidated(true);
+      const created = (await createRes.json()) as ActiveIncident;
+      setIncident(created);
+
+      closeStreamRef.current = subscribeIncidentStream(
+        created.incident_id,
+        (ev) => {
+          setEvents((prev) => [...prev, ev]);
+          if (ev.event_type === "hitl.requested" && ev.payload.tempr_trace) {
+            setTemprTrace(ev.payload.tempr_trace as TemprTrace);
+          }
+          if (ev.event_type === "memory.consolidated") {
+            if (ev.payload.external_key === "INC-19") {
+              setInc19Consolidated(true);
+            }
+            refreshInspector();
+          }
+        },
+        () => {
+          // Swallow transient SSE disconnect events cleanly without triggering unhandled rejections
         }
-        refreshInspector();
-      }
-    });
+      );
 
-    await fetch(`${API_BASE}/api/v1/incidents/${created.incident_id}/triage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
-      body: JSON.stringify({ agent_mode: agentMode, bank_id: DEFAULT_BANK }),
-    });
-    refreshInspector();
+      await fetch(`${API_BASE}/api/v1/incidents/${created.incident_id}/triage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
+        body: JSON.stringify({ agent_mode: agentMode, bank_id: DEFAULT_BANK }),
+      });
+      refreshInspector();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to trigger incident");
+    }
   };
 
   const handleFeedback = async (approved: boolean, correctionNote?: string) => {
     if (!incident) return;
+    setErrorMsg(null);
     if (correctionNote) {
       setCorrectionsCount((c) => c + 1);
     }
-    const res = await fetch(`${API_BASE}/api/v1/incidents/${incident.incident_id}/feedback`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
-      body: JSON.stringify({ approved, correction_note: correctionNote }),
-    });
-    if (res.ok && incident.external_key === "INC-20") {
-      setMttrLabel("<2s (0 corrections)");
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/incidents/${incident.incident_id}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...DEFAULT_ORG_HEADERS },
+        body: JSON.stringify({ approved, correction_note: correctionNote }),
+      });
+      if (!res.ok) {
+        throw new Error(`Feedback request failed (${res.status})`);
+      }
+      if (incident.external_key === "INC-20") {
+        setMttrLabel("<2s (0 corrections)");
+      }
+      refreshInspector();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to submit feedback");
     }
-    refreshInspector();
   };
 
   const handleReset = async () => {
     closeStreamRef.current?.();
-    await fetch(`${API_BASE}/api/v1/demo/reset`, {
-      method: "POST",
-      headers: DEFAULT_ORG_HEADERS,
-    });
-    setIncident(null);
-    setEvents([]);
-    setTemprTrace(null);
-    setInc19Consolidated(false);
-    setCorrectionsCount(0);
-    setMttrLabel("18m -> <2s");
-    refreshInspector();
+    setErrorMsg(null);
+    try {
+      await fetch(`${API_BASE}/api/v1/demo/reset`, {
+        method: "POST",
+        headers: DEFAULT_ORG_HEADERS,
+      });
+      setIncident(null);
+      setEvents([]);
+      setTemprTrace(null);
+      setInc19Consolidated(false);
+      setCorrectionsCount(0);
+      setMttrLabel("18m -> <2s");
+      refreshInspector();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to reset demo");
+    }
   };
 
   return (
@@ -183,6 +211,12 @@ export default function HomePage() {
           </button>
         </div>
       </header>
+
+      {errorMsg && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-xs text-rose-200">
+          {errorMsg}
+        </div>
+      )}
 
       <section className="grid min-h-0 flex-1 grid-cols-12 gap-3">
         <div className="col-span-5 min-h-0">

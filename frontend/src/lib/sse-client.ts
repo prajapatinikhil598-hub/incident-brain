@@ -40,9 +40,14 @@ export function subscribeIncidentStream(
     });
   }
 
-  if (onError) {
-    es.onerror = onError;
-  }
+  es.onerror = (err: Event) => {
+    if (onError) {
+      onError(err);
+    }
+    if (es.readyState === EventSource.CLOSED) {
+      es.close();
+    }
+  };
 
   return () => es.close();
 }
