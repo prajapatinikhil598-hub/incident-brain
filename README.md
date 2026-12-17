@@ -35,7 +35,8 @@
    - Configures Hindsight bank disposition traits (`disposition_skepticism=4`, `disposition_literalism=4`, `disposition_empathy=2`) via `PUT /v1/default/banks/{bank_id}` and supports live `POST /reflect`.
    - Cascade: `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b` → `gemini-3.5-flash-lite` → `deterministic-offline-guard`.
 7. **Band AI Desktop Bridge & Hindsight MCP**
-   - `BandDesktopBridge` (`backend/app/agent/band_client.py`) publishes `@triagescout` / `@codebaseforensics` / `@runbookcommander` handoffs to Band Desktop (`IncidentBrain War Room`) with automatic local simulator fallback, alongside Hindsight MCP (`hindsight_mcp_stdio.py`).
+   - `BandDesktopBridge` ([backend/app/agent/band_client.py](backend/app/agent/band_client.py)) publishes live `TriageScout -> CodebaseForensics -> RunbookCommander` handoff traces to Band Desktop (`IncidentBrain War Room`) with automatic local simulator fallback and non-cascading formatting so UI runs don't trigger redundant agent turns.
+   - Live `@mention` queries inside Band Desktop connect to `hindsight-platform-core` via [hindsight_mcp_stdio.py](backend/app/memory/hindsight_mcp_stdio.py), which compacts `recall` payloads to the top 5 matches to keep free-tier token usage minimal, alongside optional multi-key routing via [scripts/gemini_key2.cmd](scripts/gemini_key2.cmd).
 
 ---
 
@@ -55,7 +56,8 @@ incident-brain/
 │   ├── Dockerfile
 │   └── pyproject.toml
 ├── frontend/               # Next.js 15 + Tailwind CSS Split-Screen Incident Console & Memory Inspector
-├── docs/                   # Demo video (.webm), UI snapshot (.png), screenshots/, Band AI MCP config & Submission Pack
+├── scripts/                # Windows War Room & conflict-free full-stack PowerShell/CMD launchers
+├── docs/                   # Demo video (.webm), UI snapshot (.png), screenshots/, Band AI guides & Submission Pack
 ├── article.md              # Engineering write-up on Hindsight 4-network memory & TEMPR cross-service triage
 ├── docker-compose.yml      # Postgres (pgvector + auto-seed), Hindsight server, Backend, Frontend
 └── .env.example
@@ -91,14 +93,15 @@ git sparse-checkout set OpenStack HDFS
 ## Quick Start
 
 ### 1. Environment Setup
-Copy `.env.example` to `.env` and set your `GROQ_API_KEY` (and optional `GEMINI_API_KEY` / `GEMINI_API_KEYS`).
+Copy `.env.example` to `.env` and set your `GROQ_API_KEY` (and `GEMINI_API_KEY` / `GEMINI_API_KEY_2` for fallback & Band Desktop War Room agents).
 
 ### 2. Option A — Full Stack with Docker Compose
 ```powershell
 docker compose up -d --build
 ```
+*(Note: `docker-compose.yml` sets `BAND_CLI_LIVE_DISPATCH=false` inside the Linux container because Band Desktop runs on the Windows host. Use Option B or C for live Band Desktop dispatch.)*
 
-### 3. Option B — Run Backend & Frontend Locally
+### 3. Option B — Run Backend & Frontend Locally (Windows Host)
 Start PostgreSQL + Hindsight in Docker:
 ```powershell
 docker compose up -d postgres hindsight
@@ -107,8 +110,8 @@ docker compose up -d postgres hindsight
 Run the backend (`uv`):
 ```powershell
 cd backend
-uv sync
-uv run pytest -v
+uv sync --extra dev
+uv run --extra dev python -m pytest -v
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
@@ -119,7 +122,17 @@ npm install
 npm run dev
 ```
 
-Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` for Swagger API, `http://localhost:8888/health` for Hindsight).
+### 4. Option C — One-Command Stack + Band AI Desktop War Room (Windows)
+To clear any stale listeners on ports `8000`/`3000`, recreate `hindsight` with `.env` keys, start Backend + Frontend, and restart the Band daemon with fresh credentials:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start_all.ps1
+```
+Or launch only Band Desktop + daemon (`band preflight`):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start_band_war_room.ps1
+```
+
+Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` for Swagger API, `http://localhost:8888/health` for Hindsight) and snap it side-by-side with **Band Desktop** (`IncidentBrain War Room`). See [docs/BAND_AI_WALKTHROUGH.md](docs/BAND_AI_WALKTHROUGH.md) for the step-by-step stage guide.
 
 ---
 
@@ -147,7 +160,7 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 ---
 
 ## Verification Status (Gates 7A–7C + Extended Enterprise Hardening)
-- **Backend (`uv run pytest -v`):** `20 passed, 0 failed, 0 skipped` (Memory Defense, Python allowlist, JSON repair, `INC-19 → INC-20` loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, Native PostgreSQL RLS multi-tenant SQL isolation, Hindsight profile & `/reflect` API, live webhooks + Loghub BGL replay, 20-incident comparative eval harness, Groq cascade, Gemini multi-key `429` cooldown, Band Desktop bridge).
+- **Backend (`uv run --extra dev python -m pytest -v`):** `20 passed, 0 failed, 0 skipped` (Memory Defense, Python allowlist, JSON repair, `INC-19 → INC-20` loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, Native PostgreSQL RLS multi-tenant SQL isolation, Hindsight profile & `/reflect` API, live webhooks + Loghub BGL replay, 20-incident comparative eval harness, Groq cascade, Gemini multi-key `429` cooldown, Band Desktop bridge).
 - **Docker Full-Stack (`docker compose build backend frontend`):** Both `incidentbrain-backend:latest` and production Next.js 15 `incidentbrain-frontend:latest` (`npm run build && npm run start`) built cleanly.
 - **20-Incident Comparative Evaluation (`python -m app.eval.evaluate_harness`):** Stateless baseline `0.0%` accuracy (`20` human interventions) vs. Hindsight `85.0%` accuracy (`100.0%` Memory Defense catch rate, `0` interventions on `INC-20` `<2s` cross-service transfer).
 
@@ -159,4 +172,4 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 | **Uttam Maurya** | `uttammaurya7167@gmail.com` | Hindsight Orchestrator, Multi-Agent Coordination, Consolidation Barrier |
 | **Rangesh Gupta** | `rangeshsha@gmail.com` | PostgreSQL 16 + `pgvector` Schema, Loghub/SRE Seed Data, Fault Injection |
 | **Nikhil Prajapati** | `prajapatinikhil598@gmail.com` | Groq/Gemini Multi-LLM Router, JSON Repair, Two-Pass Memory Defense |
-| **Karan Rathod** | — | Next.js 15 Frontend, Memory Inspector, TEMPR Trace & Demo Scorecard |
+| **Karan Rathod** | `karanrathod1707@gmail.com` | Next.js 15 Frontend, Memory Inspector, TEMPR Trace & Demo Scorecard |
