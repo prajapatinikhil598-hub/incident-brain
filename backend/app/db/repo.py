@@ -15,6 +15,12 @@ from app.db.session import AsyncSessionLocal
 LIVE_DEMO_KEYS = ("INC-19", "INC-20", "INC-ADV-01")
 
 
+async def set_org_context(session: Any, org_id: str) -> None:
+    """Enforce native PostgreSQL RLS for the current transaction via non-superuser role."""
+    await session.execute(text("SET LOCAL ROLE incidentbrain_app"))
+    await session.execute(text("SELECT set_config('app.current_org_id', :org_id, true)"), {"org_id": org_id})
+
+
 async def _ensure_bank(session: Any, bank_id: str, org_id: str, display_name: str) -> None:
     existing = await session.get(MemoryBank, bank_id)
     if existing is None:
@@ -41,6 +47,7 @@ async def persist_incident_ingest(
     async def _run() -> None:
         uid = uuid.UUID(incident_id)
         async with AsyncSessionLocal() as db:
+            await set_org_context(db, org_id)
             await _ensure_bank(db, bank_id, org_id, service_name)
             await db.execute(delete(Incident).where(Incident.external_key == external_key))
             db.add(
@@ -86,10 +93,12 @@ async def persist_incident_event(
     event_type: str,
     payload: dict[str, Any],
     latency_ms: int = 0,
+    org_id: str = "acme-fintech",
 ) -> None:
     async def _run() -> None:
         uid = uuid.UUID(incident_id)
         async with AsyncSessionLocal() as db:
+            await set_org_context(db, org_id)
             db.add(
                 IncidentEvent(
                     incident_id=uid,
@@ -116,10 +125,12 @@ async def persist_incident_status_and_action(
     human_corrections_count: int | None = None,
     resolution_actual: str | None = None,
     root_cause_actual: str | None = None,
+    org_id: str = "acme-fintech",
 ) -> None:
     async def _run() -> None:
         uid = uuid.UUID(incident_id)
         async with AsyncSessionLocal() as db:
+            await set_org_context(db, org_id)
             inc = await db.get(Incident, uid)
             if inc is not None:
                 inc.status = status
@@ -153,9 +164,10 @@ async def persist_incident_status_and_action(
         pass
 
 
-async def reset_live_demo_db() -> None:
+async def reset_live_demo_db(org_id: str = "acme-fintech") -> None:
     async def _run() -> None:
         async with AsyncSessionLocal() as db:
+            await set_org_context(db, org_id)
             await db.execute(delete(Incident).where(Incident.external_key.in_(LIVE_DEMO_KEYS)))
             await db.execute(
                 text(

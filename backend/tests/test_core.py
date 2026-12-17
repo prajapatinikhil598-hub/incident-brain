@@ -14,10 +14,14 @@ from app.agent.memory_defense import scrub_telemetry
 from app.agent.orchestrator import IncidentOrchestrator
 from app.agent.tools import classify_command
 from app.config import Settings
-from app.data.fault_injector import get_seed_manifest, load_demo_payload
+from app.data.fault_injector import get_seed_manifest, load_all_eval_incidents, load_demo_payload
+from app.data.realistic_replay import build_loghub_replay_payload
+from app.db.repo import set_org_context
+from app.db.session import AsyncSessionLocal
 from app.main import app
 from app.memory.hindsight_svc import HindsightService
 from app.memory.schemas import TriageDecisionSchema
+from sqlalchemy import text
 
 
 def test_memory_defense_redacts_secrets_and_injection() -> None:
@@ -293,3 +297,146 @@ async def test_band_desktop_bridge_contract_b(monkeypatch: pytest.MonkeyPatch, t
     monkeypatch.setattr(bridge.settings, "band_ai_url", "")
     fb = await bridge.publish_handoff("inc-20-uuid", "@TriageScout", "@RunbookCommander", "0ms Mental Model hit")
     assert fb["transport"] == "local_simulator"
+
+
+def test_load_all_eval_incidents_and_loghub_bgl_replay() -> None:
+    eval_items = load_all_eval_incidents()
+    assert len(eval_items) == 20
+    inc02 = load_demo_payload("INC-02")
+    assert inc02["service_name"] == "checkout-api"
+
+    bgl = build_loghub_replay_payload("bgl", line_offset=0, window=4)
+    assert bgl["service_name"] == "compute-node-kernel"
+    assert len(bgl["raw_logs"].splitlines()) == 4
+    manifest = get_seed_manifest()
+    assert "loghub:BGL" in manifest["provenance_sources"]
+
+
+def test_live_webhooks_and_connectors_status(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = TestClient(app)
+    from app.agent.orchestrator import get_orchestrator
+
+    orch = get_orchestrator()
+    monkeypatch.setattr(orch.band.settings, "band_cli_live_dispatch", False)
+
+    status = client.get("/api/v1/connectors/status")
+    assert status.status_code == 200
+    assert status.json()["realistic_data_sources"]["loghub_datasets"]["bgl"]["exists"] is True
+
+    pd_resp = client.post(
+        "/api/v1/webhooks/pagerduty",
+        json={
+            "service": "checkout-api",
+            "title": "PD Redis spike",
+            "raw_logs": "[ERROR] token=ghp_9x8F7kL2mPqR4sT6vW8yZ0aBcDeFgHiJkLmN Redis max_clients reached",
+        },
+    )
+    assert pd_resp.status_code == 200
+    assert pd_resp.json()["redactions_count"] == 1
+
+    am_resp = client.post(
+        "/api/v1/webhooks/alertmanager",
+        json={
+            "alerts": [
+                {
+                    "labels": {"alertname": "HighLatency", "service": "payment-worker", "severity": "sev-1"},
+                    "annotations": {"summary": "Timeout waiting on Redis-Cluster-Prod"},
+                }
+            ]
+        },
+    )
+    assert am_resp.status_code == 200
+    assert am_resp.json()["service_name"] == "payment-worker"
+
+    gh_resp = client.post(
+        "/api/v1/webhooks/github",
+        json={
+            "repository": "acme/checkout",
+            "pr_number": 512,
+            "title": "Lower pool cap",
+            "diff_summary": "max_clients: 500 -> 50",
+            "service": "checkout-api",
+        },
+    )
+    assert gh_resp.status_code == 200
+
+    lh_resp = client.post("/api/v1/incidents/replay-loghub", json={"dataset": "bgl", "window": 3})
+    assert lh_resp.status_code == 200
+    assert lh_resp.json()["service_name"] == "compute-node-kernel"
+
+
+def test_hindsight_profile_and_reflect_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _FakeResp:
+        def __init__(self, code: int, body: dict) -> None:
+            self.status_code = code
+            self._body = body
+            self.text = str(body)
+
+        def json(self) -> dict:
+            return self._body
+
+    class _FakeClient:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def put(self, url: str, json: dict) -> _FakeResp:
+            return _FakeResp(200, {"name": json["name"]})
+
+        async def post(self, url: str, json: dict) -> _FakeResp:
+            return _FakeResp(200, {"text": "Grounded causal link: PR #412 reduced Redis max_clients.", "based_on": ["obs-1"]})
+
+    monkeypatch.setattr("app.memory.hindsight_svc.httpx.AsyncClient", _FakeClient)
+    client = TestClient(app)
+
+    prof = client.get("/api/v1/memory/org:acme-fintech:platform:core/profile")
+    assert prof.status_code == 200
+    assert prof.json()["configured"] is True
+    assert prof.json()["disposition_traits"]["skepticism"] == 4
+
+    ref = client.post(
+        "/api/v1/memory/org:acme-fintech:platform:core/reflect",
+        json={"query": "Why did checkout fail?", "budget": "low"},
+    )
+    assert ref.status_code == 200
+    assert ref.json()["source"] == "hindsight_reflect_http"
+    assert "PR #412" in ref.json()["text"]
+
+
+async def test_eval_harness_20_incidents_stateless_vs_hindsight() -> None:
+    from app.eval.evaluate_harness import run_benchmark
+
+    report = await run_benchmark(use_llm=False)
+    assert report["stateless"]["incidents_evaluated"] == 20
+    assert report["hindsight"]["incidents_evaluated"] == 20
+    assert report["hindsight"]["root_cause_accuracy_pct"] > report["stateless"]["root_cause_accuracy_pct"]
+    assert report["hindsight"]["memory_defense_catch_rate_pct"] == 100.0
+    assert report["hindsight"]["adversarial_injection_neutralized"] is True
+
+
+async def test_postgres_native_rls_isolation() -> None:
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    eng = create_async_engine(Settings().database_url, echo=False, poolclass=NullPool)
+    maker = async_sessionmaker(eng, class_=AsyncSession, expire_on_commit=False)
+    try:
+        async with maker() as db:
+            async with db.begin():
+                await set_org_context(db, "acme-fintech")
+                acme_res = await db.execute(text("SELECT COUNT(*) FROM incidents"))
+                acme_count = acme_res.scalar_one()
+
+                await set_org_context(db, "blocked-tenant")
+                other_res = await db.execute(text("SELECT COUNT(*) FROM incidents"))
+                other_count = other_res.scalar_one()
+    finally:
+        await eng.dispose()
+
+    assert acme_count >= 18
+    assert other_count == 0

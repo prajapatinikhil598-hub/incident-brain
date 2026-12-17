@@ -4,10 +4,12 @@
 
 ![IncidentBrain Split-Screen UI](docs/incidentbrain_ui_snapshot.png)
 
+> **120s Captioned Presentation Video (with Voiceover):** [docs/incidentbrain_presentation_120s.mp4](docs/incidentbrain_presentation_120s.mp4)  
 > **Full 5-Beat Live Demo Recording:** [docs/incidentbrain_full_demo.webm](docs/incidentbrain_full_demo.webm)  
 > **Engineering Write-Up:** [article.md](article.md)  
 > **Hackathon Submission Pack & 60s Script:** [docs/SUBMISSION_PACK.md](docs/SUBMISSION_PACK.md)  
-> **Band AI Desktop + Hindsight MCP Guide:** [docs/BAND_AI_SETUP.md](docs/BAND_AI_SETUP.md)
+> **Band AI Desktop Setup & Beginner 16:9 Walkthrough:** [docs/BAND_AI_SETUP.md](docs/BAND_AI_SETUP.md) · [docs/BAND_AI_WALKTHROUGH.md](docs/BAND_AI_WALKTHROUGH.md)  
+> **20-Incident Evaluation Harness Manual:** [docs/EVALUATION_HARNESS_MANUAL.md](docs/EVALUATION_HARNESS_MANUAL.md)
 
 ---
 
@@ -21,15 +23,19 @@
    - Service banks (`org:{org_id}:service:{svc}`) + shared platform bank (`org:{org_id}:platform:core`), isolated in PostgreSQL schema `hindsight` (`HINDSIGHT_API_DATABASE_SCHEMA=hindsight`).
    - Pre-seeded baseline (`INC-01`–`INC-18`) + live cross-service knowledge transfer (`INC-19` `checkout-api` → `INC-20` `payment-worker` in `<2s` via `hindsight-mental-model (0ms)`).
    - TEMPR 4-channel retrieval (Semantic, BM25, Graph, Temporal) with temporal superseding (`valid_from`, `valid_to`, `superseded_by`) and `300ms` State 6 consolidation barrier.
-3. **Two-Pass Memory Defense & Multi-Tenant `X-Org-ID` Guard**
+3. **Two-Pass Memory Defense, `X-Org-ID` & Native PostgreSQL RLS**
    - Redacts GitHub PATs (`ghp_`), AWS Keys (`AKIA`), Stripe secrets (`whsec_`), Bearer JWTs, DB URIs, PII (`EMAIL_PII`, `PHONE_PII`), and blocks OWASP ASI06 prompt injections before LLM or Hindsight `retain()`, logging SHA-256 hashes to `memory_defense_logs` and sandboxing logs in `<untrusted_telemetry>`.
-   - Enforces `X-Org-ID` multi-tenancy (`403 Forbidden` on cross-tenant bank traversal).
+   - Enforces `X-Org-ID` API scoping (`403 Forbidden` cross-tenant) AND native PostgreSQL Row-Level Security (`FORCE ROW LEVEL SECURITY` via non-superuser role `incidentbrain_app` + `SET LOCAL app.current_org_id`).
 4. **Tiered Blast-Radius Guardrails & HITL**
    - Python Read-Only Allowlist prevents LLMs from self-declaring `TIER-0`: `TIER-0` (read-only), `TIER-1` (reversible config rollback — requires HITL), `TIER-2` (blocked/destructive).
-5. **Zero-Cost LLM Cascade & Offline Resilience**
-   - Cascade: `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b` → `gemini-3.5-flash-lite` → `deterministic-offline-guard` (100% offline-resilient if venue Wi-Fi drops).
-6. **Band AI Desktop Bridge & Hindsight MCP**
-   - `BandDesktopBridge` (`backend/app/agent/band_client.py`) publishes `#war-room-{id}` handoffs to Band AI Desktop (`:7777`) with automatic local mesh fallback, alongside Hindsight MCP at `http://localhost:8888/mcp/org:acme-fintech:platform:core/`.
+5. **Production Live Webhooks, Loghub BGL Replay & 20-Incident Eval Harness**
+   - Live ingestion webhooks (`/api/v1/webhooks/{pagerduty,alertmanager,github}`), `DiagnosticAdapter` (`LiveConnectorAdapter` for GitHub PR API + `kubectl`, vs `OfflineFaultInjectorAdapter`), and live Loghub `BGL`/`OpenStack`/`HDFS` streaming replay (`/api/v1/incidents/replay-loghub`).
+   - Automated comparative evaluation harness across `INC-01`–`INC-20` + `INC-ADV-01` (`backend/app/eval/evaluate_harness.py` & `GET /api/v1/eval/benchmark`).
+6. **Zero-Cost LLM Cascade & Hindsight `reflect()` Integration**
+   - Configures Hindsight bank disposition traits (`disposition_skepticism=4`, `disposition_literalism=4`, `disposition_empathy=2`) via `PUT /v1/default/banks/{bank_id}` and supports live `POST /reflect`.
+   - Cascade: `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b` → `gemini-3.5-flash-lite` → `deterministic-offline-guard`.
+7. **Band AI Desktop Bridge & Hindsight MCP**
+   - `BandDesktopBridge` (`backend/app/agent/band_client.py`) publishes `@triagescout` / `@codebaseforensics` / `@runbookcommander` handoffs to Band Desktop (`IncidentBrain War Room`) with automatic local simulator fallback, alongside Hindsight MCP (`hindsight_mcp_stdio.py`).
 
 ---
 
@@ -127,6 +133,12 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 | `POST` | `/api/v1/incidents/{id}/feedback` | Submit HITL approval/correction & consolidate Hindsight memory |
 | `GET` | `/api/v1/memory/{bank_id}/inspector` | Fetch 4-network Memory Inspector & Defense logs (`403` cross-tenant) |
 | `POST` | `/api/v1/memory/{bank_id}/recall-trace` | Execute TEMPR 4-channel retrieval breakdown |
+| `POST` | `/api/v1/memory/{bank_id}/reflect` | Invoke live Hindsight `/reflect` synthesis with disposition traits |
+| `GET` | `/api/v1/memory/{bank_id}/profile` | Sync/inspect Hindsight bank disposition profile |
+| `POST` | `/api/v1/webhooks/{pagerduty,alertmanager,github}` | Live alert & PR regression webhook ingestion |
+| `POST` | `/api/v1/incidents/replay-loghub` | Stream real anomalous windows from `Loghub` (`BGL`, `OpenStack`, `HDFS`) |
+| `GET` | `/api/v1/connectors/status` | Inspect `LiveConnectorAdapter` (`kubectl`, GitHub PR API) & Loghub sources |
+| `GET` | `/api/v1/eval/benchmark` | Run comparative 20-incident (`INC-01`–`INC-20`) Stateless vs. Hindsight benchmark |
 | `GET` | `/api/v1/demo/seeds` | Inspect `backend/seeds/` manifest, counts & provenance |
 | `POST` | `/api/v1/demo/seeds/reload` | Reload baseline seeds & sync to live Hindsight |
 | `POST` | `/api/v1/demo/reset` | Reset demo (`<0.3s`) to clean `INC-01`–`INC-18` baseline |
@@ -134,10 +146,10 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 
 ---
 
-## Verification Status (Gates 7A–7C)
-- **Backend (`uv run pytest -v`):** `15 passed` (Memory Defense secrets/PII/injection, Python allowlist, JSON repair, `INC-19 → INC-20` learning loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, `FAILED_REMEDIATION`, offline resilience, repo-root `.env` resolution, Groq cascade contract, Gemini multi-key `429` failover/cooldown, and Band Desktop Contract B bridge).
-- **Frontend (`npm run build`):** Production Next.js 15 build & TypeScript check passed (`0` errors).
-- **Timed 60s Demo Rehearsal (`Gate 7C`):** Complete 5-beat flow elapsed in `5.31s` (`Reset: 0.29s`, `INC-20` cross-service transfer: `1.24s` with `0` human corrections, `proof_count: 1 → 2`).
+## Verification Status (Gates 7A–7C + Extended Enterprise Hardening)
+- **Backend (`uv run pytest -v`):** `20 passed, 0 failed, 0 skipped` (Memory Defense, Python allowlist, JSON repair, `INC-19 → INC-20` loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, Native PostgreSQL RLS multi-tenant SQL isolation, Hindsight profile & `/reflect` API, live webhooks + Loghub BGL replay, 20-incident comparative eval harness, Groq cascade, Gemini multi-key `429` cooldown, Band Desktop bridge).
+- **Docker Full-Stack (`docker compose build backend frontend`):** Both `incidentbrain-backend:latest` and production Next.js 15 `incidentbrain-frontend:latest` (`npm run build && npm run start`) built cleanly.
+- **20-Incident Comparative Evaluation (`python -m app.eval.evaluate_harness`):** Stateless baseline `0.0%` accuracy (`20` human interventions) vs. Hindsight `85.0%` accuracy (`100.0%` Memory Defense catch rate, `0` interventions on `INC-20` `<2s` cross-service transfer).
 
 ---
 

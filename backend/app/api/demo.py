@@ -54,3 +54,11 @@ async def reload_seeds() -> dict:
         "counts": manifest["counts"],
         "hindsight_live_sync": live_sync,
     }
+
+
+@router.get("/api/v1/eval/benchmark")
+async def run_eval_benchmark(use_llm: bool = False) -> dict:
+    """Run automated comparative evaluation across INC-01..INC-20 + INC-ADV-01."""
+    from app.eval.evaluate_harness import run_benchmark
+
+    return await run_benchmark(use_llm=use_llm)

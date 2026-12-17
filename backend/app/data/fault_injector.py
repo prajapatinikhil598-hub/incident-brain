@@ -19,17 +19,36 @@ def _load_seed_json(filename: str) -> list[dict[str, Any]]:
 
 
 def load_demo_payload(external_key: str) -> dict[str, Any]:
-    """Load a live demo trigger payload (INC-19 or INC-20)."""
+    """Load an incident payload by key across live demo triggers (INC-19..20) and seed incidents (INC-01..18)."""
     payloads = json.loads(DEMO_PAYLOADS_PATH.read_text(encoding="utf-8"))
-    if external_key not in payloads:
-        raise KeyError(f"Unknown demo incident key: {external_key}")
-    return payloads[external_key]
+    if external_key in payloads:
+        return payloads[external_key]
+
+    records = json.loads(SEED_INCIDENTS_PATH.read_text(encoding="utf-8"))
+    for record in records:
+        if record.get("external_key") == external_key:
+            return record
+    raise KeyError(f"Unknown incident key: {external_key}")
 
 
 def load_seed_incidents() -> list[dict[str, Any]]:
     """Load pre-seeded baseline incidents (INC-01 through INC-18)."""
     records = json.loads(SEED_INCIDENTS_PATH.read_text(encoding="utf-8"))
     return [r for r in records if r.get("seed_type", "pre_seeded") == "pre_seeded"]
+
+
+def load_all_eval_incidents() -> list[dict[str, Any]]:
+    """Load all 20 benchmark incidents (INC-01..INC-18 baseline + INC-19..INC-20 live triggers)."""
+    pre_seeded = load_seed_incidents()
+    demo_payloads = json.loads(DEMO_PAYLOADS_PATH.read_text(encoding="utf-8"))
+    merged = list(pre_seeded)
+    seen = {r.get("external_key") for r in merged}
+    for key in ("INC-19", "INC-20"):
+        if key in demo_payloads and key not in seen:
+            item = dict(demo_payloads[key])
+            item.setdefault("external_key", key)
+            merged.append(item)
+    return merged
 
 
 def load_world_facts() -> list[dict[str, Any]]:
@@ -90,6 +109,7 @@ def get_seed_manifest() -> dict[str, Any]:
         "provenance_sources": [
             "loghub:OpenStack",
             "loghub:HDFS",
+            "loghub:BGL",
             "danluu:post-mortems",
         ],
     }

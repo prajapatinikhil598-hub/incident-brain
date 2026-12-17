@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import demo, incidents, memory
+from app.api import demo, incidents, memory, webhooks
 
 app = FastAPI(
     title="IncidentBrain API",
@@ -22,6 +22,7 @@ app.add_middleware(
 app.include_router(incidents.router)
 app.include_router(memory.router)
 app.include_router(demo.router)
+app.include_router(webhooks.router)
 
 
 @app.get("/health")

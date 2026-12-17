@@ -182,3 +182,94 @@ CREATE TABLE IF NOT EXISTS memory_defense_logs (
     action_taken            VARCHAR(32) NOT NULL,
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ============================================================================
+-- NATIVE POSTGRESQL ROW-LEVEL SECURITY (RLS) MULTI-TENANT ISOLATION
+-- ============================================================================
+
+DO $$ BEGIN
+    CREATE ROLE incidentbrain_app LOGIN PASSWORD 'incidentbrain_app'
+        NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+CREATE OR REPLACE FUNCTION incidentbrain_current_org() RETURNS TEXT AS $$
+    SELECT NULLIF(current_setting('app.current_org_id', true), '');
+$$ LANGUAGE SQL STABLE;
+
+GRANT USAGE ON SCHEMA public TO incidentbrain_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO incidentbrain_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO incidentbrain_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO incidentbrain_app;
+
+ALTER TABLE memory_banks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE memory_banks FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_memory_banks_org ON memory_banks;
+CREATE POLICY rls_memory_banks_org ON memory_banks
+    USING (tenant_id = incidentbrain_current_org())
+    WITH CHECK (tenant_id = incidentbrain_current_org());
+
+ALTER TABLE memories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE memories FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_memories_org ON memories;
+CREATE POLICY rls_memories_org ON memories
+    USING (bank_id LIKE 'org:' || incidentbrain_current_org() || ':%')
+    WITH CHECK (bank_id LIKE 'org:' || incidentbrain_current_org() || ':%');
+
+ALTER TABLE mental_models ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mental_models FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_mental_models_org ON mental_models;
+CREATE POLICY rls_mental_models_org ON mental_models
+    USING (bank_id LIKE 'org:' || incidentbrain_current_org() || ':%')
+    WITH CHECK (bank_id LIKE 'org:' || incidentbrain_current_org() || ':%');
+
+ALTER TABLE incidents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incidents FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_incidents_org ON incidents;
+CREATE POLICY rls_incidents_org ON incidents
+    USING (bank_id LIKE 'org:' || incidentbrain_current_org() || ':%')
+    WITH CHECK (bank_id LIKE 'org:' || incidentbrain_current_org() || ':%');
+
+ALTER TABLE incident_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE incident_events FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_incident_events_org ON incident_events;
+CREATE POLICY rls_incident_events_org ON incident_events
+    USING (
+        EXISTS (
+            SELECT 1 FROM incidents i
+            WHERE i.incident_id = incident_events.incident_id
+              AND i.bank_id LIKE 'org:' || incidentbrain_current_org() || ':%'
+        )
+    )
+    WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM incidents i
+            WHERE i.incident_id = incident_events.incident_id
+              AND i.bank_id LIKE 'org:' || incidentbrain_current_org() || ':%'
+        )
+    );
+
+ALTER TABLE remediation_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE remediation_actions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_remediation_actions_org ON remediation_actions;
+CREATE POLICY rls_remediation_actions_org ON remediation_actions
+    USING (
+        EXISTS (
+            SELECT 1 FROM incidents i
+            WHERE i.incident_id = remediation_actions.incident_id
+              AND i.bank_id LIKE 'org:' || incidentbrain_current_org() || ':%'
+        )
+    )
+    WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM incidents i
+            WHERE i.incident_id = remediation_actions.incident_id
+              AND i.bank_id LIKE 'org:' || incidentbrain_current_org() || ':%'
+        )
+    );
+
+ALTER TABLE memory_defense_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE memory_defense_logs FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_memory_defense_logs_org ON memory_defense_logs;
+CREATE POLICY rls_memory_defense_logs_org ON memory_defense_logs
+    USING (bank_id LIKE 'org:' || incidentbrain_current_org() || ':%')
+    WITH CHECK (bank_id LIKE 'org:' || incidentbrain_current_org() || ':%');

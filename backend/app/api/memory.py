@@ -14,6 +14,12 @@ class RecallTraceRequest(BaseModel):
     max_tokens: int = 2000
 
 
+class ReflectRequest(BaseModel):
+    query: str
+    budget: str = "low"
+    max_tokens: int = 1024
+
+
 @router.get("/{bank_id:path}/inspector")
 async def get_inspector(
     bank_id: str,
@@ -35,3 +41,29 @@ async def recall_trace(
     svc = get_hindsight_service()
     trace = await svc.recall_tempr_live(bank_id=bank_id, query=req.query, max_tokens=req.max_tokens)
     return trace.model_dump()
+
+
+@router.post("/{bank_id:path}/reflect")
+async def reflect_memory(
+    bank_id: str,
+    req: ReflectRequest,
+    org_id: str = Depends(resolve_org_id),
+) -> dict:
+    assert_bank_in_org(bank_id, org_id)
+    svc = get_hindsight_service()
+    return await svc.reflect_live(
+        bank_id=bank_id,
+        query=req.query,
+        budget=req.budget,
+        max_tokens=req.max_tokens,
+    )
+
+
+@router.get("/{bank_id:path}/profile")
+async def get_or_sync_bank_profile(
+    bank_id: str,
+    org_id: str = Depends(resolve_org_id),
+) -> dict:
+    assert_bank_in_org(bank_id, org_id)
+    svc = get_hindsight_service()
+    return await svc.ensure_bank_profile(bank_id=bank_id)

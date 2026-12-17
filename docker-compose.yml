@@ -65,11 +65,16 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      hindsight:
+        condition: service_healthy
     env_file:
       - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-incidentbrain}
       HINDSIGHT_BASE_URL: http://hindsight:8888
+      BAND_CLI_LIVE_DISPATCH: "false"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
     volumes:
@@ -79,6 +84,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     container_name: incidentbrain-frontend
     depends_on:
       - backend

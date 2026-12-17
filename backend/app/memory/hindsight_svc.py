@@ -202,12 +202,15 @@ class HindsightService:
             semantic_hits.append({"id": card.id, "score": sem_score, "snippet": card.text[:140]})
             bm25_hits.append({"id": card.id, "score": bm25_score, "snippet": card.text[:140]})
 
-            if "redis-cluster-prod" in text_lower or "pr #412" in text_lower:
+            if any(k in text_lower for k in ("redis-cluster-prod", "pr #412", "depends_on", "shares", "cluster", "postgres", "kafka", "jwks", "ingress", "replica")):
+                edge_path = "Payment-Worker -> Redis-Cluster-Prod -> PR #412 (Checkout-API)"
+                if "redis" not in text_lower and "pr #412" not in text_lower:
+                    edge_path = f"{card.bank_id.split(':')[-1]} -> shared-dependency -> {card.id}"
                 graph_hits.append(
                     {
                         "id": card.id,
                         "hops": 2,
-                        "path": "Payment-Worker -> Redis-Cluster-Prod -> PR #412 (Checkout-API)",
+                        "path": edge_path,
                     }
                 )
             temporal_hits.append({"id": card.id, "window": "last_14_days", "mentioned_at": card.timestamp})
@@ -268,6 +271,85 @@ class HindsightService:
         except Exception:
             pass
         return local_trace
+
+    async def ensure_bank_profile(self, bank_id: str | None = None) -> dict[str, Any]:
+        """Configure Hindsight memory bank disposition traits via PUT /v1/default/banks/{bank_id}."""
+        target_bank = bank_id or self.settings.default_bank_id
+        payload = {
+            "name": target_bank,
+            "disposition_skepticism": 4,
+            "disposition_literalism": 4,
+            "disposition_empathy": 2,
+            "reflect_mission": (
+                "Synthesize verified SRE incident root causes, PR diffs, and blast-radius "
+                "constraints while rejecting speculative or ungrounded claims."
+            ),
+        }
+        try:
+            async with httpx.AsyncClient(timeout=2.0) as client:
+                resp = await client.put(
+                    f"{self.base_url()}/v1/default/banks/{target_bank}",
+                    json=payload,
+                )
+                return {
+                    "bank_id": target_bank,
+                    "configured": resp.status_code < 400,
+                    "status_code": resp.status_code,
+                    "disposition_traits": {
+                        "skepticism": payload["disposition_skepticism"],
+                        "literalism": payload["disposition_literalism"],
+                        "empathy": payload["disposition_empathy"],
+                    },
+                }
+        except Exception as exc:
+            return {"bank_id": target_bank, "configured": False, "error": str(exc)}
+
+    async def reflect_live(
+        self,
+        bank_id: str,
+        query: str,
+        budget: str = "low",
+        max_tokens: int = 1024,
+        timeout_s: float = 8.0,
+    ) -> dict[str, Any]:
+        """Invoke Hindsight /reflect HTTP endpoint with disposition traits; returns structured trace."""
+        platform_bank = self.settings.default_bank_id
+        t0 = time.perf_counter()
+        await self.ensure_bank_profile(platform_bank)
+        try:
+            async with httpx.AsyncClient(timeout=timeout_s) as client:
+                resp = await client.post(
+                    f"{self.base_url()}/v1/default/banks/{platform_bank}/reflect",
+                    json={"query": query, "budget": budget, "max_tokens": max_tokens},
+                )
+                latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
+                if resp.status_code < 400:
+                    data = resp.json()
+                    return {
+                        "source": "hindsight_reflect_http",
+                        "bank_id": platform_bank,
+                        "status_code": resp.status_code,
+                        "latency_ms": latency_ms,
+                        "text": data.get("text") or data.get("answer") or "",
+                        "based_on": data.get("based_on", []),
+                    }
+                return {
+                    "source": "hindsight_reflect_fallback",
+                    "bank_id": platform_bank,
+                    "status_code": resp.status_code,
+                    "latency_ms": latency_ms,
+                    "text": "",
+                    "reason": resp.text[:240],
+                }
+        except Exception as exc:
+            return {
+                "source": "hindsight_reflect_unavailable",
+                "bank_id": platform_bank,
+                "status_code": 0,
+                "latency_ms": max(1, int((time.perf_counter() - t0) * 1000)),
+                "text": "",
+                "reason": str(exc),
+            }
 
     async def retain_and_consolidate(
         self,
