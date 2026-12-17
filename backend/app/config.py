@@ -1,14 +1,18 @@
 """Application settings for IncidentBrain (v3 Reconciled Contract)."""
 
 from functools import lru_cache
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_DIR = Path(__file__).resolve().parents[1]
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
     """Environment-backed configuration for FastAPI, Groq, Hindsight, and Postgres."""
 
     model_config = SettingsConfigDict(
-        env_file="../.env",
+        env_file=(_PROJECT_ROOT / ".env", _BACKEND_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -16,11 +20,23 @@ class Settings(BaseSettings):
     # LLM & Free-Tier Cascade
     groq_api_key: str = ""
     gemini_api_key: str = ""
+    gemini_api_key_2: str = ""
     groq_primary_model: str = "openai/gpt-oss-120b"
     groq_secondary_model: str = "qwen/qwen3.8-27b"
     groq_fast_fallback_model: str = "openai/gpt-oss-20b"
     groq_instant_model: str = "openai/gpt-oss-20b"
-    gemini_fallback_model: str = "gemini-2.5-flash"
+    gemini_fallback_model: str = "gemini-3.5-flash-lite"
+
+    @property
+    def gemini_api_keys(self) -> list[str]:
+        """Return deduplicated, configured Gemini API keys in priority order."""
+        return list(
+            dict.fromkeys(
+                key.strip()
+                for key in (self.gemini_api_key, self.gemini_api_key_2)
+                if key and key.strip()
+            )
+        )
 
     # Hindsight Memory Engine
     hindsight_mode: str = "local"  # "local" | "cloud"

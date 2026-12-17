@@ -1,6 +1,7 @@
 """Six-state deterministic IncidentBrain orchestrator with SSE streaming and Band AI / local mesh."""
 
 import asyncio
+import logging
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -19,6 +20,9 @@ from app.db.repo import (
 )
 from app.memory.hindsight_svc import get_hindsight_service
 from app.memory.schemas import TriageDecisionSchema
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -279,8 +283,12 @@ class IncidentOrchestrator:
                 proposed_cmd = llm_out.proposed_command
                 root_cause = llm_out.root_cause_hypothesis
                 expected_outcome = llm_out.expected_outcome
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "LLM triage cascade failed for %s; falling back to deterministic-offline-guard: %s",
+                    session.external_key,
+                    exc,
+                )
 
         decision = classify_command(proposed_cmd)
         action = {

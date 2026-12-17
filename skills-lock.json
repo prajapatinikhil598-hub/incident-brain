@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "article-writing": {
+      "commit": "9bf35cb075ad59f595d8720e7d50a53e47677cb5",
+      "computedHash": "6c7152e225bf13949c68f986ab59b62f486f7ef701b8ed27fd2e4fef37056ad2",
+      "skillPath": "skills/article-writing/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

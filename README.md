@@ -5,6 +5,7 @@
 ![IncidentBrain Split-Screen UI](docs/incidentbrain_ui_snapshot.png)
 
 > **Full 5-Beat Live Demo Recording:** [docs/incidentbrain_full_demo.webm](docs/incidentbrain_full_demo.webm)  
+> **Engineering Write-Up:** [article.md](article.md)  
 > **Hackathon Submission Pack & 60s Script:** [docs/SUBMISSION_PACK.md](docs/SUBMISSION_PACK.md)  
 > **Band AI Desktop + Hindsight MCP Guide:** [docs/BAND_AI_SETUP.md](docs/BAND_AI_SETUP.md)
 
@@ -24,7 +25,7 @@
 4. **Tiered Blast-Radius Guardrails & HITL**
    - Python Read-Only Allowlist prevents LLMs from self-declaring `TIER-0`: `TIER-0` (read-only), `TIER-1` (reversible config rollback — requires HITL), `TIER-2` (blocked/destructive).
 5. **Zero-Cost LLM Cascade & Offline Resilience**
-   - Cascade: `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b` → `gemini-2.5-flash` → `deterministic-offline-guard` (100% offline-resilient if venue Wi-Fi drops).
+   - Cascade: `openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b` → `gemini-3.5-flash-lite` → `deterministic-offline-guard` (100% offline-resilient if venue Wi-Fi drops).
 6. **Band AI Desktop Bridge & Hindsight MCP**
    - `BandDesktopBridge` (`backend/app/agent/band_client.py`) publishes `#war-room-{id}` handoffs to Band AI Desktop (`:7777`) with automatic local mesh fallback, alongside Hindsight MCP at `http://localhost:8888/mcp/org:acme-fintech:platform:core/`.
 
@@ -42,11 +43,12 @@ incident-brain/
 │   │   ├── db/             # PostgreSQL 16 + pgvector schema (init.sql, models, Layer 2 repo)
 │   │   └── memory/         # Hindsight 4-network service & Pydantic schemas
 │   ├── seeds/              # Pydantic generator (generate_seeds.py) + 8 structured seed artifacts
-│   ├── tests/              # Pytest unit, security, tenant, offline & lifecycle tests (10 tests)
+│   ├── tests/              # Pytest unit, security, tenant, offline & lifecycle tests (14 tests)
 │   ├── Dockerfile
 │   └── pyproject.toml
 ├── frontend/               # Next.js 15 + Tailwind CSS Split-Screen Incident Console & Memory Inspector
-├── docs/                   # Demo video (.webm), UI snapshot (.png), Band AI MCP config & Submission Pack
+├── docs/                   # Demo video (.webm), UI snapshot (.png), screenshots/, Band AI MCP config & Submission Pack
+├── article.md              # Engineering write-up on Hindsight 4-network memory & TEMPR cross-service triage
 ├── docker-compose.yml      # Postgres (pgvector + auto-seed), Hindsight server, Backend, Frontend
 └── .env.example
 ```
@@ -125,7 +127,7 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 ---
 
 ## Verification Status (Gates 7A–7C)
-- **Backend (`uv run pytest -v`):** `10 passed` (Memory Defense secrets/PII/injection, Python allowlist, JSON repair, `INC-19 → INC-20` learning loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, `FAILED_REMEDIATION`, offline resilience).
+- **Backend (`uv run pytest -v`):** `14 passed` (Memory Defense secrets/PII/injection, Python allowlist, JSON repair, `INC-19 → INC-20` learning loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, `FAILED_REMEDIATION`, offline resilience, repo-root `.env` resolution, Groq cascade contract, and Gemini multi-key `429` failover/cooldown).
 - **Frontend (`npm run build`):** Production Next.js 15 build & TypeScript check passed (`0` errors).
 - **Timed 60s Demo Rehearsal (`Gate 7C`):** Complete 5-beat flow elapsed in `5.31s` (`Reset: 0.29s`, `INC-20` cross-service transfer: `1.24s` with `0` human corrections, `proof_count: 1 → 2`).
 

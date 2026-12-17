@@ -1,14 +1,21 @@
 """Unit and contract tests for Memory Defense, Blast-Radius Allowlist, JSON repair, and 6-state flow."""
 
+from pathlib import Path
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
-from app.agent.groq_client import extract_and_repair_json
+from app.agent.groq_client import GroqGateway, build_schema_prompt, extract_and_repair_json
 from app.agent.memory_defense import scrub_telemetry
 from app.agent.orchestrator import IncidentOrchestrator
 from app.agent.tools import classify_command
+from app.config import Settings
 from app.data.fault_injector import get_seed_manifest, load_demo_payload
 from app.main import app
 from app.memory.hindsight_svc import HindsightService
+from app.memory.schemas import TriageDecisionSchema
 
 
 def test_memory_defense_redacts_secrets_and_injection() -> None:
@@ -148,3 +155,106 @@ async def test_offline_resilience_without_groq_or_hindsight() -> None:
     assert s20.pending_action["model_used"] == "hindsight-mental-model (0ms)"
     res20 = await orch.submit_feedback(s20.incident_id, approved=True)
     assert res20["proof_count"] == 2
+
+
+def test_settings_resolves_env_from_repo_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    monkeypatch.chdir(repo_root)
+    settings = Settings()
+    assert settings.groq_primary_model == "openai/gpt-oss-120b"
+    if (repo_root / ".env").exists():
+        assert settings.groq_api_key != ""
+
+
+def test_groq_cascade_deduplicated_and_schema_contract() -> None:
+    gw = GroqGateway()
+    cascade = gw._model_cascade()
+    assert len(cascade) == len(set(cascade))
+    prompt = build_schema_prompt("Triage telemetry.", TriageDecisionSchema)
+    assert '"properties"' not in prompt
+    assert '"root_cause_hypothesis"' in prompt
+    assert '"@CodebaseForensics"' in prompt
+
+
+async def test_groq_gateway_reaches_gemini_fallback_only_when_groq_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gw = GroqGateway()
+    monkeypatch.setattr(gw.settings, "gemini_api_key", "test-gemini-key")
+    gw._client = object()  # type: ignore[assignment]
+    expected = TriageDecisionSchema(
+        root_cause_hypothesis="Redis max_clients reduced to 50.",
+        proposed_command="rollback_config",
+        expected_outcome="Restores max_clients to 500.",
+    )
+    gw._call_gemini_fallback = AsyncMock(return_value=(expected, gw.settings.gemini_fallback_model))  # type: ignore[method-assign]
+
+    res, model_used = await gw.generate_structured("System", "User", TriageDecisionSchema)
+    assert res.proposed_command == "rollback_config"
+    assert model_used == gw.settings.gemini_fallback_model
+    gw._call_gemini_fallback.assert_awaited_once()
+
+    gw._client = None
+    with pytest.raises(RuntimeError, match="GROQ_API_KEY is not configured"):
+        await gw.generate_structured("System", "User", TriageDecisionSchema)
+
+
+async def test_gemini_multi_key_429_failover_and_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
+    gw = GroqGateway()
+    monkeypatch.setattr(gw.settings, "gemini_api_key", "key-acct-1")
+    monkeypatch.setattr(gw.settings, "gemini_api_key_2", "key-acct-2")
+    monkeypatch.setattr(gw.settings, "gemini_fallback_model", "gemini-3.5-flash-lite")
+    seen_keys: list[str] = []
+
+    class _FakeAsyncClient:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        async def __aenter__(self) -> "_FakeAsyncClient":
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            return None
+
+        async def post(self, url: str, headers: dict[str, str], json: dict[str, object]) -> httpx.Response:
+            key = headers["x-goog-api-key"]
+            seen_keys.append(key)
+            req = httpx.Request("POST", url)
+            if key == "key-acct-1":
+                return httpx.Response(429, headers={"retry-after": "30"}, json={"error": {"code": 429}}, request=req)
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [
+                                    {
+                                        "text": (
+                                            '{"root_cause_hypothesis": "Redis max_clients capped at 50.", '
+                                            '"proposed_command": "rollback_config", '
+                                            '"expected_outcome": "Restores 500 max_clients."}'
+                                        )
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "usageMetadata": {"promptTokenCount": 50, "candidatesTokenCount": 25},
+                },
+                request=req,
+            )
+
+    monkeypatch.setattr("app.agent.groq_client.httpx.AsyncClient", _FakeAsyncClient)
+
+    res1, model1 = await gw._call_gemini_fallback("System", "User", TriageDecisionSchema)
+    assert res1.proposed_command == "rollback_config"
+    assert model1 == "gemini-3.5-flash-lite"
+    assert seen_keys == ["key-acct-1", "key-acct-2"]
+    assert gw.telemetry.rate_limit_hits == 1
+    assert gw.telemetry.fallback_count == 1
+
+    # Second call within cooldown skips key-acct-1 directly and uses key-acct-2
+    res2, _ = await gw._call_gemini_fallback("System", "User", TriageDecisionSchema)
+    assert res2.proposed_command == "rollback_config"
+    assert seen_keys == ["key-acct-1", "key-acct-2", "key-acct-2"]
