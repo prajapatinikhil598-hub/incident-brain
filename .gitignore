@@ -26,3 +26,6 @@ Thumbs.db
 # Downloaded raw external datasets & build artifacts
 data_sources/
 *.egg-info/
+
+# Local CLI workspace instructions
+GEMINI.md

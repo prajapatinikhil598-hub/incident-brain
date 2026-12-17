@@ -65,7 +65,11 @@ class BandDesktopBridge:
         sender_handle = self.resolve_handle(actor)
         target_handle = self.resolve_handle(next_agent)
         owner_handle = f"@{self.settings.band_agent_owner}"
-        cli_message = f"{owner_handle} [{room_label}] {actor} -> {next_agent} ({target_handle}): {summary}"
+        actor_label = actor.lstrip("@")
+        next_label = next_agent.lstrip("@")
+        # Plain labels prevent Band from auto-waking ACP agents on every UI handoff;
+        # manual @AgentName mentions in Band Desktop still trigger live agent replies.
+        cli_message = f"{owner_handle} [{room_label}] {actor_label} -> {next_label}: {summary}"
 
         # 1. Live Band Desktop CLI dispatch (non-blocking background task)
         band_path = Path(self.settings.band_cli_path)

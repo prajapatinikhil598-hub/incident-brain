@@ -20,11 +20,15 @@ if (-not (Test-Path $BandExe)) {
 }
 
 $status = & $BandExe daemon status 2>&1
-if ($status -match "not running") {
-    Write-Host "Starting Band daemon (jamd) with GEMINI_API_KEY..."
-    Start-Process -FilePath $BandExe -ArgumentList "daemon", "run" -WindowStyle Hidden
-    Start-Sleep -Seconds 3
+if ($status -notmatch "not running") {
+    Write-Host "Stopping existing Band daemon so fresh .env keys are loaded..."
+    & $BandExe daemon stop | Out-Null
+    Start-Sleep -Seconds 2
 }
+
+Write-Host "Starting Band daemon (jamd) with fresh .env credentials..."
+Start-Process -FilePath $BandExe -ArgumentList "daemon", "run" -WindowStyle Hidden
+Start-Sleep -Seconds 3
 
 Write-Host "Checking Band preflight..."
 & $BandExe preflight

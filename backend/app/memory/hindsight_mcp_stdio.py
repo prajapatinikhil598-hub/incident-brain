@@ -23,6 +23,35 @@ def _extract_jsonrpc_payload(text: str) -> str | None:
     return None
 
 
+def _compact_recall_payload(payload: str, method: str | None) -> str:
+    """Keep recall MCP responses concise so free-tier agents stay far below TPM caps."""
+    if method != "tools/call":
+        return payload
+    try:
+        rpc = json.loads(payload)
+        content = rpc.get("result", {}).get("content", [])
+        if not content or not isinstance(content, list):
+            return payload
+        raw_text = content[0].get("text", "")
+        parsed = json.loads(raw_text)
+        if not isinstance(parsed, dict) or "results" not in parsed:
+            return payload
+        compact = [
+            {
+                "id": item.get("id"),
+                "fact_type": item.get("fact_type"),
+                "proof_count": item.get("proof_count"),
+                "text": item.get("text"),
+                "score": (item.get("scores") or {}).get("final"),
+            }
+            for item in (parsed.get("results") or [])[:5]
+        ]
+        content[0]["text"] = json.dumps({"results": compact})
+        return json.dumps(rpc)
+    except Exception:
+        return payload
+
+
 def main() -> None:
     url = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_URL
     base_headers = {
@@ -51,6 +80,7 @@ def main() -> None:
                     session_id = resp.headers["mcp-session-id"]
                 payload = _extract_jsonrpc_payload(resp.text)
                 if payload and "id" in msg:
+                    payload = _compact_recall_payload(payload, msg.get("method"))
                     sys.stdout.write(payload + "\n")
                     sys.stdout.flush()
             except Exception as exc:

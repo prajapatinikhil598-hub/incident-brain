@@ -291,6 +291,8 @@ async def test_band_desktop_bridge_contract_b(monkeypatch: pytest.MonkeyPatch, t
     assert res["transport"] == "band_cli_daemon"
     assert res["max_turns"] == 4
     assert len(sent) == 1 and sent[0][1] == "room-test-123"
+    assert "TriageScout -> CodebaseForensics: PR #412 check" in sent[0][2]
+    assert "@CodebaseForensics" not in sent[0][2]
 
     # Fallback to local simulator when CLI disabled and HTTP port closed
     monkeypatch.setattr(bridge.settings, "band_cli_live_dispatch", False)
