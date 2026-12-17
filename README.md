@@ -13,7 +13,7 @@
 
 ## Architecture & Key Capabilities
 
-![IncidentBrain Architecture](docs/screenshots/00-architecture-diagram.png)
+![IncidentBrain Architecture](docs/screenshots/00-architecture-diagram-hq.png)
 
 1. **6-State Deterministic Lifecycle**
    - `INGESTED_AND_SCRUBBED` → `TRIAGING` → `INVESTIGATING` → `AWAITING_HITL` → `EXECUTED_AND_VERIFIED` → `CONSOLIDATING` → `RESOLVED` (with explicit `FAILED_REMEDIATION` guard).

@@ -23,7 +23,7 @@ The persistence layer runs in a single PostgreSQL 16 instance with `pgvector`. R
 
 For inference, we didn't want to depend on a single paid API. `GroqGateway` runs a structured Pydantic-validated cascade across Groq models with automatic `RateLimitError` cooldowns. When Groq is configured and quotas run out, it falls back to Gemini, or drops to a `deterministic-offline-guard` if external model APIs are unavailable.
 
-![IncidentBrain 6-stage architecture with Hindsight 4-network memory and PostgreSQL 16 + pgvector](docs/screenshots/00-architecture-diagram.png)
+![IncidentBrain 6-stage architecture with Hindsight 4-network memory and PostgreSQL 16 + pgvector](docs/screenshots/00-architecture-diagram-hq.png)
 
 ```mermaid
 flowchart LR
