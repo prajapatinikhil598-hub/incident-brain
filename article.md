@@ -23,6 +23,8 @@ The persistence layer runs in a single PostgreSQL 16 instance with `pgvector`. R
 
 For inference, we didn't want to depend on a single paid API. `GroqGateway` runs a structured Pydantic-validated cascade across Groq models with automatic `RateLimitError` cooldowns. When Groq is configured and quotas run out, it falls back to Gemini, or drops to a `deterministic-offline-guard` if external model APIs are unavailable.
 
+![IncidentBrain 6-stage architecture with Hindsight 4-network memory and PostgreSQL 16 + pgvector](docs/screenshots/00-architecture-diagram.png)
+
 ```mermaid
 flowchart LR
     Alert["Raw Telemetry (Logs + PR Diff)"] --> Defense["1. Memory Defense (scrub_telemetry)"]
@@ -181,6 +183,8 @@ Tracing two back-to-back incidents shows the difference between stateless vector
 ![IncidentBrain INC-19 live triage showing redacted GitHub PAT, Memory Defense payload, live Groq telemetry, and TIER-1 HITL Gate](docs/screenshots/01-inc19-triage-defense.png)
 
 Here is the actual Hindsight `retain` and `recall` output captured against the running `:8888` instance after `INC-19` consolidates into `org:acme-fintech:platform:core`:
+
+![Live Hindsight retain and recall API responses against org:acme-fintech:platform:core](docs/screenshots/04-hindsight-retain-recall-terminal.png)
 
 *`retain` (`POST http://127.0.0.1:8888/v1/default/banks/org:acme-fintech:platform:core/memories`):*
 
