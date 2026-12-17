@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, REAL, String, Text
+from sqlalchemy import Boolean, DateTime, Enum as SQLEnum, ForeignKey, Integer, JSON, REAL, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -67,8 +67,25 @@ class Incident(Base):
     sanitized_logs: Mapped[str | None] = mapped_column(Text, nullable=True)
     recent_pr_diff: Mapped[str | None] = mapped_column(Text, nullable=True)
     metrics_snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    status: Mapped[str] = mapped_column(String(32), default="INGESTED_AND_SCRUBBED")
-    agent_mode: Mapped[str] = mapped_column(String(16), default="hindsight")
+    status: Mapped[str] = mapped_column(
+        SQLEnum(
+            "INGESTED_AND_SCRUBBED",
+            "TRIAGING",
+            "INVESTIGATING",
+            "AWAITING_HITL",
+            "EXECUTED_AND_VERIFIED",
+            "CONSOLIDATING",
+            "RESOLVED",
+            "FAILED_REMEDIATION",
+            name="incident_status_enum",
+            create_type=False,
+        ),
+        default="INGESTED_AND_SCRUBBED",
+    )
+    agent_mode: Mapped[str] = mapped_column(
+        SQLEnum("stateless", "hindsight", name="agent_mode_enum", create_type=False),
+        default="hindsight",
+    )
     root_cause_actual: Mapped[str | None] = mapped_column(Text, nullable=True)
     resolution_actual: Mapped[str | None] = mapped_column(Text, nullable=True)
     mttr_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
