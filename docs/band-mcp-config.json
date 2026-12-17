@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "hindsight-platform-core": {
+      "transport": "streamable-http",
+      "url": "http://localhost:8888/mcp/org:acme-fintech:platform:core/"
+    },
+    "hindsight-checkout-api": {
+      "transport": "streamable-http",
+      "url": "http://localhost:8888/mcp/org:acme-fintech:service:checkout-api/"
+    },
+    "hindsight-payment-worker": {
+      "transport": "streamable-http",
+      "url": "http://localhost:8888/mcp/org:acme-fintech:service:payment-worker/"
+    }
+  }
+}

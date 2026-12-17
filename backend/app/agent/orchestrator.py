@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from app.agent.band_client import BandDesktopBridge
 from app.agent.groq_client import get_groq_gateway
 from app.agent.memory_defense import scrub_telemetry
 from app.agent.tools import classify_command
@@ -51,6 +52,7 @@ class IncidentOrchestrator:
     def __init__(self) -> None:
         self.hindsight = get_hindsight_service()
         self.groq = get_groq_gateway()
+        self.band = BandDesktopBridge()
         self.sessions: dict[str, IncidentSession] = {}
         self.subscribers: dict[str, list[asyncio.Queue[dict[str, Any]]]] = {}
 
@@ -203,6 +205,13 @@ class IncidentOrchestrator:
         )
 
         has_redis_runbook = any(m.id == "mm-checkout-redis-runbook" for m in mental_models)
+        next_agent = "@RunbookCommander" if has_redis_runbook else "@CodebaseForensics"
+        band_info = await self.band.publish_handoff(
+            incident_id=incident_id,
+            actor="@TriageScout",
+            next_agent=next_agent,
+            summary=f"Loaded {len(mental_models)} Mental Models; TEMPR top={tempr.fused_top_k[:1]}",
+        )
         await self._emit(
             incident_id,
             "agent.handoff",
@@ -212,13 +221,21 @@ class IncidentOrchestrator:
                 "mental_models_loaded": [m.id for m in mental_models],
                 "tempr_latency_ms": tempr.latency_ms,
                 "tempr_top_k": tempr.fused_top_k[:2],
-                "next_agent": "@RunbookCommander" if has_redis_runbook else "@CodebaseForensics",
+                "band_room": band_info["room"],
+                "band_transport": band_info["transport"],
+                "next_agent": next_agent,
             },
             latency_ms=tempr.latency_ms,
         )
 
         if not has_redis_runbook:
             session.status = "INVESTIGATING"
+            await self.band.publish_handoff(
+                incident_id=incident_id,
+                actor="@CodebaseForensics",
+                next_agent="@RunbookCommander",
+                summary=session.recent_pr_diff or "No recent PR diff found",
+            )
             await self._emit(
                 incident_id,
                 "agent.handoff",
@@ -232,7 +249,8 @@ class IncidentOrchestrator:
                 latency_ms=120,
             )
 
-        # Try live Groq cascade; fall back to deterministic grounded synthesis if key not set or offline
+        # 0ms Mental Model fast path when standing runbook already consolidated (INC-20 <2s SLA);
+        # otherwise invoke live Groq cascade with deterministic offline guard fallback.
         proposed_cmd = "rollback_config"
         root_cause = (
             f"Shared Redis-Cluster-Prod pool exhaustion triggered by {session.recent_pr_diff}"
@@ -240,28 +258,29 @@ class IncidentOrchestrator:
             else "Redis-Cluster-Prod connection pool saturation"
         )
         expected_outcome = "Rolling back Redis pool cap to 500 and flushing stale keys restores 200 OK."
-        model_used = "deterministic-offline-guard"
+        model_used = "hindsight-mental-model (0ms)" if has_redis_runbook else "deterministic-offline-guard"
 
-        try:
-            llm_out, model_used = await self.groq.generate_structured(
-                system_prompt=(
-                    "You are @RunbookCommander in IncidentBrain. "
-                    "Analyze the sanitized telemetry and Hindsight TEMPR context. "
-                    "For proposed_command, choose one of: rollback_config, flush_stale_keys, check_redis_pool, get_pr_diff, read_service_logs."
-                ),
-                user_prompt=(
-                    f"Incident: {session.external_key} ({session.service_name})\n"
-                    f"Telemetry: {session.xml_wrapped_logs}\n"
-                    f"PR Diff: {session.recent_pr_diff}\n"
-                    f"Hindsight Top Recall: {tempr.fused_top_k[:2]}"
-                ),
-                schema=TriageDecisionSchema,
-            )
-            proposed_cmd = llm_out.proposed_command
-            root_cause = llm_out.root_cause_hypothesis
-            expected_outcome = llm_out.expected_outcome
-        except Exception:
-            pass
+        if not has_redis_runbook:
+            try:
+                llm_out, model_used = await self.groq.generate_structured(
+                    system_prompt=(
+                        "You are @RunbookCommander in IncidentBrain. "
+                        "Analyze the sanitized telemetry and Hindsight TEMPR context. "
+                        "For proposed_command, choose one of: rollback_config, flush_stale_keys, check_redis_pool, get_pr_diff, read_service_logs."
+                    ),
+                    user_prompt=(
+                        f"Incident: {session.external_key} ({session.service_name})\n"
+                        f"Telemetry: {session.xml_wrapped_logs}\n"
+                        f"PR Diff: {session.recent_pr_diff}\n"
+                        f"Hindsight Top Recall: {tempr.fused_top_k[:2]}"
+                    ),
+                    schema=TriageDecisionSchema,
+                )
+                proposed_cmd = llm_out.proposed_command
+                root_cause = llm_out.root_cause_hypothesis
+                expected_outcome = llm_out.expected_outcome
+            except Exception:
+                pass
 
         decision = classify_command(proposed_cmd)
         action = {

@@ -127,3 +127,24 @@ async def test_failed_remediation_state() -> None:
     res = await orch.submit_feedback(session.incident_id, approved=False)
     assert res["status"] == "FAILED_REMEDIATION"
     assert res["consolidated"] is False
+
+
+async def test_offline_resilience_without_groq_or_hindsight() -> None:
+    orch = IncidentOrchestrator()
+    orch.reset_demo()
+    orch.groq._client = None
+    orch.hindsight.settings.hindsight_base_url = "http://127.0.0.1:59999"
+
+    s19 = await orch.ingest_incident("INC-19", agent_mode="hindsight")
+    await orch.run_triage(s19.incident_id, agent_mode="hindsight")
+    assert s19.pending_action is not None
+    assert s19.pending_action["model_used"] == "deterministic-offline-guard"
+    res19 = await orch.submit_feedback(s19.incident_id, approved=True)
+    assert res19["consolidated"] is True
+
+    s20 = await orch.ingest_incident("INC-20", agent_mode="hindsight")
+    await orch.run_triage(s20.incident_id, agent_mode="hindsight")
+    assert s20.pending_action is not None
+    assert s20.pending_action["model_used"] == "hindsight-mental-model (0ms)"
+    res20 = await orch.submit_feedback(s20.incident_id, approved=True)
+    assert res20["proof_count"] == 2

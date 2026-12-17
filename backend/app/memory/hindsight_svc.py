@@ -1,5 +1,6 @@
 """Hindsight 4-network memory wrapper with live HTTP/SDK sync and deterministic local mirror."""
 
+import asyncio
 import time
 import uuid
 from datetime import datetime, timezone
@@ -32,7 +33,8 @@ class HindsightService:
     def base_url(self) -> str:
         if self.settings.hindsight_mode == "cloud":
             return self.settings.hindsight_cloud_url.rstrip("/")
-        return self.settings.hindsight_base_url.rstrip("/")
+        # Avoid Windows IPv6 localhost resolution delay (~2s) when Hindsight binds IPv4
+        return self.settings.hindsight_base_url.rstrip("/").replace("://localhost:", "://127.0.0.1:")
 
     def bank_ids_for(self, service_name: str, org_id: str | None = None) -> tuple[str, str]:
         org = org_id or self.settings.default_org_id
@@ -239,7 +241,7 @@ class HindsightService:
         t0 = time.perf_counter()
         platform_bank = self.settings.default_bank_id
         try:
-            async with httpx.AsyncClient(timeout=2.5) as client:
+            async with httpx.AsyncClient(timeout=0.6) as client:
                 resp = await client.post(
                     f"{self.base_url()}/v1/default/banks/{platform_bank}/memories/recall",
                     json={"query": query, "max_tokens": max_tokens, "trace": True},
@@ -279,22 +281,26 @@ class HindsightService:
         svc_bank, platform_bank = self.bank_ids_for(service_name)
         now_iso = datetime.now(timezone.utc).isoformat()
 
-        # Best-effort sync to live Hindsight Docker server if reachable
-        try:
-            async with httpx.AsyncClient(timeout=2.5) as client:
-                await client.post(
-                    f"{self.base_url()}/v1/default/banks/{platform_bank}/memories",
-                    json={
-                        "items": [
-                            {
-                                "content": f"{incident_key} ({service_name}): {root_cause}. Verified fix: {resolution}. Logs: {sanitized_logs[:300]}",
-                                "document_id": f"incident:{incident_key.lower()}",
-                            }
-                        ]
-                    },
-                )
-        except Exception:
-            pass
+        # Non-blocking async sync to live Hindsight Docker server (Phase 8 Rule 3)
+        async def _sync_live_retain() -> None:
+            try:
+                async with httpx.AsyncClient(timeout=3.0) as client:
+                    await client.post(
+                        f"{self.base_url()}/v1/default/banks/{platform_bank}/memories",
+                        json={
+                            "items": [
+                                {
+                                    "content": f"{incident_key} ({service_name}): {root_cause}. Verified fix: {resolution}. Logs: {sanitized_logs[:300]}",
+                                    "document_id": f"incident:{incident_key.lower()}",
+                                }
+                            ],
+                            "async": True,
+                        },
+                    )
+            except Exception:
+                pass
+
+        asyncio.create_task(_sync_live_retain())
 
         # Update local mirror & consolidate Observation proof_count + Mental Model v2
         exp_card = MemoryCard(
