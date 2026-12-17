@@ -1,0 +1,115 @@
+<mxfile host="app.diagrams.net" agent="IncidentBrain" version="24.7.17">
+  <diagram id="incidentbrain-arch" name="IncidentBrain Architecture">
+    <mxGraphModel dx="1600" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title Banner -->
+        <mxCell id="title" value="&lt;b style='font-size:20px'&gt;IncidentBrain — System Architecture &amp;amp; Hindsight Memory Loop&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:12px;color:#475569'&gt;Deterministic 6-State SRE Triage Engine with 4-Network Biomimetic Memory (Hindsight + PostgreSQL 16 pgvector)&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=middle;resizable=0;points=[];autosize=0;strokeColor=none;fillColor=none;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="40" y="22" width="1100" height="58" as="geometry"/>
+        </mxCell>
+
+        <!-- Zone 1: Ingestion & Defense -->
+        <mxCell id="z1" value="&lt;b&gt;INGESTION &amp;amp; MEMORY DEFENSE&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=10;fillColor=#F8FAFC;strokeColor=#CBD5E1;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="40" y="95" width="320" height="370" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-telemetry" value="&lt;b&gt;Raw Telemetry &amp;amp; PR Diffs&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;checkout-api / payment-worker logs&lt;br&gt;GitHub PR diffs &amp;amp; error spikes (HTTP 503)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="60" y="135" width="280" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-defense" value="&lt;b&gt;1. Memory Defense (scrub_telemetry)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#991B1B'&gt;State 1: INGESTED_AND_SCRUBBED&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;• Pass 1: Redact PATs, AWS, JWT, PII (SHA-256)&lt;br&gt;• Pass 2: Block OWASP ASI06 &amp;amp; &amp;lt;untrusted_telemetry&amp;gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="60" y="275" width="280" height="165" as="geometry"/>
+        </mxCell>
+
+        <!-- Zone 2: 6-State Triage Orchestrator -->
+        <mxCell id="z2" value="&lt;b&gt;6-STATE TRIAGE ORCHESTRATOR (FastAPI :8000 — orchestrator.py)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=10;fillColor=#F8FAFC;strokeColor=#CBD5E1;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#475569;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="410" y="95" width="650" height="370" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-mm-path" value="&lt;b&gt;2. Boot Mental Models + TEMPR&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#0F766E'&gt;State 2: TRIAGING (0ms Fast Path)&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;Checks read_mental_models() first.&lt;br&gt;Hit (mm-checkout-redis-runbook) skips LLM.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDFA;strokeColor=#0D9488;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="435" y="140" width="285" height="135" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-llm-path" value="&lt;b&gt;3. Forensics + GroqGateway Cascade&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#6D28D9'&gt;State 3: INVESTIGATING (Novel Outage)&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;@CodebaseForensics (TIER-0 get_pr_diff)&lt;br&gt;Groq → Gemini Multi-Key → Offline Guard&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F5F3FF;strokeColor=#7C3AED;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="750" y="140" width="285" height="135" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-commander" value="&lt;b&gt;@RunbookCommander — Structured Remediation Proposal&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;Pydantic TriageDecisionSchema · Emits live SSE stream (security.redacted → memory.consolidated)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="435" y="325" width="600" height="115" as="geometry"/>
+        </mxCell>
+
+        <!-- Zone 3: Safety Gate & HITL Verification -->
+        <mxCell id="z3" value="&lt;b&gt;DETERMINISTIC SAFETY &amp;amp; HUMAN VERIFICATION&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=10;fillColor=#FFFBEB;strokeColor=#FCD34D;dashed=1;dashPattern=6 4;fontSize=11;fontColor=#92400E;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="95" width="450" height="370" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-gate" value="&lt;b&gt;4. Python Blast-Radius Allowlist (tools.py)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#B45309'&gt;State 4: AWAITING_HITL (Never LLM self-classified)&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;TIER-0 Read-only (auto) · TIER-1 Rollback (HITL) · TIER-2 Blocked&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#D97706;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="1135" y="140" width="400" height="125" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-verify" value="&lt;b&gt;5. War Room UI (:3000) &amp;amp; 300ms Barrier&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#15803D'&gt;States 5–6: EXECUTED_AND_VERIFIED → CONSOLIDATING&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;Engineer approves / corrects (or FAILED_REMEDIATION)&lt;br&gt;Async retain() + 300ms barrier → RESOLVED&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="1135" y="305" width="400" height="135" as="geometry"/>
+        </mxCell>
+
+        <!-- Zone 4: Hindsight Memory Engine (Highlighted) -->
+        <mxCell id="z4" value="&lt;b&gt;HINDSIGHT PERSISTENT MEMORY ENGINE (:8888 + MCP)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=14;spacingTop=10;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=2;fontSize=12;fontColor=#1E40AF;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="40" y="525" width="1020" height="350" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-tempr" value="&lt;b&gt;4-Channel TEMPR Retrieval (recall)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;Semantic (HNSW) · BM25 (GIN) · Entity Graph (2-hop) · Temporal&lt;br&gt;RRF Fusion + hs-rerank-1 · Filters superseded_by facts&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#3B82F6;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="575" width="470" height="175" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-networks" value="&lt;b&gt;4 Biomimetic Memory Networks (retain / reflect)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;World (valid_from/to) · Experience (verified / FAILED)&lt;br&gt;Observation (proof_count++) · Mental Model (0ms runbooks)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#3B82F6;strokeWidth=1.5;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="565" y="575" width="470" height="175" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-tenant" value="&lt;b&gt;Multi-Tenant Bank Isolation (X-Org-ID / assert_bank_in_org):&lt;/b&gt;  org:{id}:service:{svc}  +  org:{id}:platform:core  (403 cross-tenant)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#60A5FA;strokeWidth=1;fontSize=12;fontColor=#1E3A8A;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="65" y="775" width="970" height="75" as="geometry"/>
+        </mxCell>
+
+        <!-- Zone 5: PostgreSQL 16 + pgvector -->
+        <mxCell id="n-pg" value="&lt;b&gt;PostgreSQL 16 + pgvector&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;&lt;b&gt;schema: hindsight&lt;/b&gt;&lt;br&gt;HNSW vectors, graph edges, temporal validity&lt;br&gt;&lt;br&gt;&lt;b&gt;schema: public&lt;/b&gt;&lt;br&gt;incidents, audit trail, memory_defense_logs&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=18;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=2;fontSize=13;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="535" width="380" height="225" as="geometry"/>
+        </mxCell>
+        <mxCell id="n-band" value="&lt;b&gt;Band AI Desktop Bridge (:7777)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:11px;color:#475569'&gt;#war-room-{id} multi-agent mesh + Hindsight MCP&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;strokeWidth=1.5;fontSize=12;fontFamily=Inter,Segoe UI,Arial;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="790" width="380" height="75" as="geometry"/>
+        </mxCell>
+
+        <!-- Connectors -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.75;endArrow=block;endFill=1;" edge="1" parent="1" source="n-telemetry" target="n-defense">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" value="Sanitized XML" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#475569;strokeWidth=1.75;endArrow=block;endFill=1;fontSize=11;fontColor=#334155;" edge="1" parent="1" source="n-defense" target="n-mm-path">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" value="No standing runbook" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#7C3AED;strokeWidth=1.75;endArrow=block;endFill=1;fontSize=11;fontColor=#6D28D9;" edge="1" parent="1" source="n-mm-path" target="n-llm-path">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" value="mm-* hit (0ms)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#0D9488;strokeWidth=1.75;endArrow=block;endFill=1;fontSize=11;fontColor=#0F766E;" edge="1" parent="1" source="n-mm-path" target="n-commander">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#7C3AED;strokeWidth=1.75;endArrow=block;endFill=1;" edge="1" parent="1" source="n-llm-path" target="n-commander">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" value="Proposed tool" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#D97706;strokeWidth=1.75;endArrow=block;endFill=1;fontSize=11;fontColor=#B45309;" edge="1" parent="1" source="n-commander" target="n-gate">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" value="HITL Required" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#D97706;strokeWidth=1.75;endArrow=block;endFill=1;fontSize=11;fontColor=#B45309;" edge="1" parent="1" source="n-gate" target="n-verify">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" value="retain() + 300ms barrier" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#16A34A;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#15803D;" edge="1" parent="1" source="n-verify" target="n-networks">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1335" y="495"/>
+              <mxPoint x="800" y="495"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="TEMPR recall() / 0ms Mental Models" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#2563EB;strokeWidth=2;endArrow=block;endFill=1;fontSize=11;fontColor=#1D4ED8;" edge="1" parent="1" source="n-tempr" target="n-mm-path">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="300" y="495"/>
+              <mxPoint x="577" y="495"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="Persist &amp; Query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#059669;strokeWidth=2;startArrow=block;startFill=1;endArrow=block;endFill=1;fontSize=11;fontColor=#047857;" edge="1" parent="1" source="n-networks" target="n-pg">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
