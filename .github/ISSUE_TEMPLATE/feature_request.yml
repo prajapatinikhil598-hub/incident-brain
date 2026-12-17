@@ -1,0 +1,20 @@
+name: Feature Request
+description: Propose an improvement or new capability for IncidentBrain.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Describe what gap or workflow this addresses.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Outline the implementation idea or API/UI changes.
+    validations:
+      required: true
