@@ -45,7 +45,7 @@ incident-brain/
 │   │   ├── db/             # PostgreSQL 16 + pgvector schema (init.sql, models, Layer 2 repo)
 │   │   └── memory/         # Hindsight 4-network service & Pydantic schemas
 │   ├── seeds/              # Pydantic generator (generate_seeds.py) + 8 structured seed artifacts
-│   ├── tests/              # Pytest unit, security, tenant, offline & lifecycle tests (14 tests)
+│   ├── tests/              # Pytest unit, security, tenant, offline & lifecycle tests (15 tests)
 │   ├── Dockerfile
 │   └── pyproject.toml
 ├── frontend/               # Next.js 15 + Tailwind CSS Split-Screen Incident Console & Memory Inspector
@@ -135,7 +135,7 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 ---
 
 ## Verification Status (Gates 7A–7C)
-- **Backend (`uv run pytest -v`):** `14 passed` (Memory Defense secrets/PII/injection, Python allowlist, JSON repair, `INC-19 → INC-20` learning loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, `FAILED_REMEDIATION`, offline resilience, repo-root `.env` resolution, Groq cascade contract, and Gemini multi-key `429` failover/cooldown).
+- **Backend (`uv run pytest -v`):** `15 passed` (Memory Defense secrets/PII/injection, Python allowlist, JSON repair, `INC-19 → INC-20` learning loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, `FAILED_REMEDIATION`, offline resilience, repo-root `.env` resolution, Groq cascade contract, Gemini multi-key `429` failover/cooldown, and Band Desktop Contract B bridge).
 - **Frontend (`npm run build`):** Production Next.js 15 build & TypeScript check passed (`0` errors).
 - **Timed 60s Demo Rehearsal (`Gate 7C`):** Complete 5-beat flow elapsed in `5.31s` (`Reset: 0.29s`, `INC-20` cross-service transfer: `1.24s` with `0` human corrections, `proof_count: 1 → 2`).
 

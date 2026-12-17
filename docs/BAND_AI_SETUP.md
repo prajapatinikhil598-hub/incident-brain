@@ -1,32 +1,46 @@
 # Band AI Desktop (`v0.6.3+`) + Hindsight MCP Setup Guide
 
-This guide connects **Band AI Desktop** to IncidentBrain's self-hosted **Hindsight** MCP server (`http://localhost:8888/mcp/{bank_id}/`) alongside the Next.js Split-Screen Memory Inspector (`http://localhost:3000`).
+This guide documents the live **Band AI Desktop (`v0.6.3`)** configuration provisioned for **IncidentBrain** (`https://app.band.ai`).
 
 ---
 
-## 1. Connect Hindsight MCP Server in Band AI Desktop
-Import or paste [band-mcp-config.json](band-mcp-config.json) into Band AI Desktop's MCP Server settings:
+## 1. Provisioned Band Agents (Gemini ACP + Hindsight MCP)
+All three Contract B war-room agents are registered on Band (`prajapatinikhil598`) using the `gemini` (`0.72.1`) ACP runtime (`GEMINI_API_KEY` + `GEMINI_CLI_TRUST_WORKSPACE=true`):
 
-- **Platform Core Bank (shared cross-service wisdom):**
-  `http://localhost:8888/mcp/org:acme-fintech:platform:core/`
-- **Checkout-API Service Bank:**
-  `http://localhost:8888/mcp/org:acme-fintech:service:checkout-api/`
-- **Payment-Worker Service Bank:**
-  `http://localhost:8888/mcp/org:acme-fintech:service:payment-worker/`
+| Agent | Band Handle | Agent UUID | Contract B Role |
+|---|---|---|---|
+| **TriageScout** | `@prajapatinikhil598/triagescout` | `5d853468-9fac-43b5-a41f-ec8c9edb93a7` | Triage & Hindsight Memory Recall (`5s`) |
+| **CodebaseForensics** | `@prajapatinikhil598/codebaseforensics` | `33c5b9dc-2a5f-4506-8703-1452aa78894a` | PR Diff & Log Correlation (`8s` timeout) |
+| **RunbookCommander** | `@prajapatinikhil598/runbookcommander` | `0be177bb-de32-45fa-9e18-808e339e7f15` | Blast-Radius & Remediation (`4-turn` cap) |
 
----
-
-## 2. Configure the 3 Deterministic War-Room Agents (`#war-room-{incident_id}`)
-Enforce **Contract B** (`4-turn hard cap`, `8s` timeout fallback on `@CodebaseForensics`):
-
-1. **`@TriageScout`** (Cloud SDK — `openai/gpt-oss-120b`)
-   - **Instruction:** Read pre-computed Mental Models (`0ms` boot) and query `hindsight-platform-core` via TEMPR `recall(max_tokens=2000)`. If a Mental Model runbook matches (`mm-checkout-redis-runbook`), append `Next: @RunbookCommander`; otherwise append `Next: @CodebaseForensics`.
-2. **`@CodebaseForensics`** (Local Band Coding Agent via ACP, `8s` timeout)
-   - **Instruction:** Inspect git/PR diff (`PR #412`, `PR #448`) against World Facts (`Redis-Cluster-Prod`, `max_clients: 500`), cite the exact line change, and append `Next: @RunbookCommander`.
-3. **`@RunbookCommander`** (Cloud SDK — `qwen/qwen3.8-27b` / `openai/gpt-oss-20b`)
-   - **Instruction:** Propose a single command from the Python Read-Only Allowlist (`rollback_config`, `flush_stale_keys`, `check_redis_pool`, `get_pr_diff`, `read_service_logs`). Never bypass HITL for `TIER-1` or `TIER-2`.
+Role instructions & routing guidelines live in:
+- [docs/band-agents/triagescout.md](band-agents/triagescout.md)
+- [docs/band-agents/codebaseforensics.md](band-agents/codebaseforensics.md)
+- [docs/band-agents/runbookcommander.md](band-agents/runbookcommander.md)
+- [docs/band-agents/team-guidelines.md](band-agents/team-guidelines.md)
 
 ---
 
-## 3. Live Bridge & Fallback Mode
-`BandDesktopBridge` (`backend/app/agent/band_client.py`) attempts to publish handoffs to `BAND_AI_URL` (`http://localhost:7777/api/rooms/messages`) and automatically falls back to the built-in local mesh simulator (`BAND_AI_FALLBACK_SIMULATOR=true`) with zero demo interruption if Band AI Desktop is closed.
+## 2. Hindsight MCP Integration (`stdio` Proxy → Streamable HTTP)
+Band AI Desktop requires local `stdio` commands (or HTTPS) for agent MCP servers. Each Band agent is attached to `hindsight-platform-core` via [hindsight_mcp_stdio.py](../backend/app/memory/hindsight_mcp_stdio.py), configured in [band-hindsight-mcp.json](band-hindsight-mcp.json):
+
+- **Target Hindsight MCP Bank:** `http://127.0.0.1:8888/mcp/org:acme-fintech:platform:core/`
+- **Exposed Hindsight Tools:** `retain`, `recall`, `reflect`, and memory bank inspection.
+
+*(Reference config for external HTTPS/HTTP MCP clients is also available in [band-mcp-config.json](band-mcp-config.json).)*
+
+---
+
+## 3. Saved Band Team & War Room
+- **Band Team:** `incidentbrain-war-room` (`id: a41e364c-06ea-4d2e-b944-a4d555319576`)
+- **Band Room:** `IncidentBrain War Room` (`id: e4e3bb5e-625f-4dce-acbc-bdd5f1da10fc`)
+- **Backend Bridge:** `BandDesktopBridge` ([band_client.py](../backend/app/agent/band_client.py)) dispatches Contract B handoffs asynchronously via `band.exe send` into `BAND_WAR_ROOM_ID`, with instant fallback to the local simulator (`BAND_AI_FALLBACK_SIMULATOR=true`) when offline or in tests.
+
+---
+
+## 4. Launch Band Desktop with IncidentBrain Environment
+Run the helper script so Band's `jamd` daemon receives `GEMINI_API_KEY` and `GEMINI_CLI_TRUST_WORKSPACE=true` from `.env`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "D:\incident brain\scripts\start_band_war_room.ps1"
+```

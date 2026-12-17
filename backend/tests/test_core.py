@@ -1,5 +1,6 @@
 """Unit and contract tests for Memory Defense, Blast-Radius Allowlist, JSON repair, and 6-state flow."""
 
+import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock
 
@@ -7,6 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app.agent.band_client import BandDesktopBridge
 from app.agent.groq_client import GroqGateway, build_schema_prompt, extract_and_repair_json
 from app.agent.memory_defense import scrub_telemetry
 from app.agent.orchestrator import IncidentOrchestrator
@@ -54,8 +56,9 @@ def test_groq_json_repair() -> None:
     assert parsed["proposed_command"] == "rollback_config"
 
 
-async def test_inc19_to_inc20_learning_loop() -> None:
+async def test_inc19_to_inc20_learning_loop(monkeypatch: pytest.MonkeyPatch) -> None:
     orch = IncidentOrchestrator()
+    monkeypatch.setattr(orch.band.settings, "band_cli_live_dispatch", False)
     orch.reset_demo()
 
     # Beat 2: INC-19 in hindsight mode
@@ -136,8 +139,9 @@ async def test_failed_remediation_state() -> None:
     assert res["consolidated"] is False
 
 
-async def test_offline_resilience_without_groq_or_hindsight() -> None:
+async def test_offline_resilience_without_groq_or_hindsight(monkeypatch: pytest.MonkeyPatch) -> None:
     orch = IncidentOrchestrator()
+    monkeypatch.setattr(orch.band.settings, "band_cli_live_dispatch", False)
     orch.reset_demo()
     orch.groq._client = None
     orch.hindsight.settings.hindsight_base_url = "http://127.0.0.1:59999"
@@ -258,3 +262,34 @@ async def test_gemini_multi_key_429_failover_and_cooldown(monkeypatch: pytest.Mo
     res2, _ = await gw._call_gemini_fallback("System", "User", TriageDecisionSchema)
     assert res2.proposed_command == "rollback_config"
     assert seen_keys == ["key-acct-1", "key-acct-2", "key-acct-2"]
+
+
+async def test_band_desktop_bridge_contract_b(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    bridge = BandDesktopBridge()
+    assert bridge.resolve_handle("@TriageScout") == f"{bridge.settings.band_agent_owner}/triagescout"
+    assert bridge.resolve_handle("@CodebaseForensics") == f"{bridge.settings.band_agent_owner}/codebaseforensics"
+    assert bridge.resolve_handle("@RunbookCommander") == f"{bridge.settings.band_agent_owner}/runbookcommander"
+
+    fake_band = tmp_path / "band.exe"
+    fake_band.write_text("stub", encoding="utf-8")
+    monkeypatch.setattr(bridge.settings, "band_cli_path", str(fake_band))
+    monkeypatch.setattr(bridge.settings, "band_war_room_id", "room-test-123")
+    monkeypatch.setattr(bridge.settings, "band_cli_live_dispatch", True)
+
+    sent: list[tuple[str, str, str]] = []
+
+    async def _fake_send(sender_handle: str, room_id: str, message: str) -> None:
+        sent.append((sender_handle, room_id, message))
+
+    monkeypatch.setattr(bridge, "_send_cli_message", _fake_send)
+    res = await bridge.publish_handoff("inc-19-uuid", "@TriageScout", "@CodebaseForensics", "PR #412 check")
+    await asyncio.sleep(0)
+    assert res["transport"] == "band_cli_daemon"
+    assert res["max_turns"] == 4
+    assert len(sent) == 1 and sent[0][1] == "room-test-123"
+
+    # Fallback to local simulator when CLI disabled and HTTP port closed
+    monkeypatch.setattr(bridge.settings, "band_cli_live_dispatch", False)
+    monkeypatch.setattr(bridge.settings, "band_ai_url", "")
+    fb = await bridge.publish_handoff("inc-20-uuid", "@TriageScout", "@RunbookCommander", "0ms Mental Model hit")
+    assert fb["transport"] == "local_simulator"

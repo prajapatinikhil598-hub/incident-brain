@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     # Band AI Desktop Mesh
     band_ai_url: str = "http://localhost:7777"
     band_ai_fallback_simulator: bool = True
+    band_cli_path: str = r"D:\CLG Software\Band\band.exe"
+    band_war_room_id: str = ""
+    band_agent_owner: str = "prajapatinikhil598"
+    band_desktop_timeout_seconds: int = 8
+    band_max_agent_turns: int = 4
+    band_cli_live_dispatch: bool = True
 
 
 @lru_cache

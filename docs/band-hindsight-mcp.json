@@ -1,0 +1,13 @@
+{
+  "definition": {
+    "name": "hindsight-platform-core",
+    "transport": {
+      "kind": "stdio",
+      "command": "D:\\incident brain\\backend\\.venv\\Scripts\\python.exe",
+      "args": [
+        "D:\\incident brain\\backend\\app\\memory\\hindsight_mcp_stdio.py",
+        "http://127.0.0.1:8888/mcp/org:acme-fintech:platform:core/"
+      ]
+    }
+  }
+}
