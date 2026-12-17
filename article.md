@@ -2,7 +2,7 @@
 
 When `checkout-api` started dropping 58% of requests with `ERR_POOL_EXHAUSTED`, our vector-backed triage agent pulled up a six-month-old wiki doc recommending `max_clients=50` for Redis and suggested restarting the pods. Twenty minutes earlier, `PR #412` had lowered `Redis-Cluster-Prod` `max_clients` from `500` to `50`. Plain cosine similarity never connected the config change, the shared Redis cluster, and the failing service.
 
-We built **IncidentBrain** to fix that gap. At its core, it is a deterministic incident triage engine backed by PostgreSQL 16 (`pgvector`), a two-pass telemetry scrubber, a Python blast-radius allowlist, and [Hindsight](https://github.com/vectorize-io/hindsight)—an open-source persistent memory engine built around [Vectorize agent memory](https://vectorize.io) primitives (`retain`, `recall`, and `reflect`).
+We built **IncidentBrain** to fix that gap. At its core, it is a deterministic incident triage engine backed by PostgreSQL 16 (`pgvector`), a two-pass telemetry scrubber, a Python blast-radius allowlist, and [Hindsight](https://github.com/vectorize-io/hindsight)—an open-source persistent memory engine built around [Vectorize agent memory](https://vectorize.io/what-is-agent-memory) primitives (`retain`, `recall`, and `reflect`).
 
 Here is how we put it together, why plain vector RAG broke down on multi-service incidents, and how Hindsight's 4-network memory and 4-channel retrieval turned cross-service triage into a repeatable loop.
 
@@ -45,7 +45,7 @@ Dense embeddings are fine at matching phrasing ("pool exhausted" looks close to 
 2. **Stale documentation outscoring current reality.** In our records, a legacy tuning note (`wf-redis-legacy-v1`) stated that `max_clients=50` was tested for dev sandboxes. In naive cosine search, that stale note scores high on `redis`, `max_clients`, and `50`, which steers the model straight toward the bug instead of the fix.
 3. **Mixing verified fixes with bad guesses.** Vector stores index everything equally. A failed pod restart looks just as retrievable as a verified config rollback unless the memory layer tracks outcomes and proof counts.
 
-Moving to the [Hindsight documentation](https://hindsight.vectorize.io) model fixed this because Hindsight separates memory into four networks (`World`, `Experience`, `Observation`, and `Mental Model`) and queries them through **TEMPR** (Semantic HNSW, BM25 GIN, Entity Graph, and Temporal Window), fused via Reciprocal Rank Fusion (RRF) and cross-encoder reranking (`hs-rerank-1`).
+Moving to the [Hindsight documentation](https://hindsight.vectorize.io/) model fixed this because Hindsight separates memory into four networks (`World`, `Experience`, `Observation`, and `Mental Model`) and queries them through **TEMPR** (Semantic HNSW, BM25 GIN, Entity Graph, and Temporal Window), fused via Reciprocal Rank Fusion (RRF) and cross-encoder reranking (`hs-rerank-1`).
 
 Instead of dumping raw log chunks into a single embedding index, IncidentBrain stores:
 - **World facts** with explicit validity intervals (`valid_from`, `valid_to`, `superseded_by`), so `wf-redis-legacy-v1` is filtered out the moment `wf-redis-cluster-prod` (`max_clients=500`) supersedes it.
