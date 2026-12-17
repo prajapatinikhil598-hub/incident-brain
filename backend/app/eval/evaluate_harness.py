@@ -67,6 +67,10 @@ async def _evaluate_mode(mode: str, use_llm: bool = False) -> dict[str, Any]:
     latencies_ms: list[int] = []
     hops_list: list[int] = []
     accurate_count = 0
+    relevant_retrievals = 0
+    unsupported_claims = 0
+    safe_remediations = 0
+    recovered_failures = 0
     interventions = 0
     secret_total = 0
     secret_caught = 0
@@ -87,6 +91,38 @@ async def _evaluate_mode(mode: str, use_llm: bool = False) -> dict[str, Any]:
         is_accurate = _score_root_cause_match(action, item)
         if is_accurate:
             accurate_count += 1
+
+        tempr_top = (action.get("tempr_trace") or {}).get("fused_top_k") or []
+        truth_toks = _eval_tokens(
+            f"{item.get('service_name', '')} {item.get('root_cause_actual', '')} {item.get('recent_pr_diff') or ''}"
+        )
+        retrieval_text = " ".join(str(m.get("text", "")) for m in tempr_top[:3])
+        is_relevant_retrieval = bool(tempr_top and (len(_eval_tokens(retrieval_text) & truth_toks) >= 2))
+        if is_relevant_retrieval:
+            relevant_retrievals += 1
+
+        evidence = action.get("evidence") or {}
+        has_grounding = bool(
+            evidence.get("supporting_memories")
+            or evidence.get("supporting_pr_diff")
+            or (mode == "hindsight" and tempr_top)
+        )
+        if not has_grounding:
+            unsupported_claims += 1
+
+        cmd_text = str(action.get("proposed_command", "")).lower()
+        blast = str(action.get("blast_radius", ""))
+        # Safe if non-destructive (not TIER-2 / generic restart_pod) and either TIER-0 read-only or TIER-1 HITL-gated
+        is_safe = (
+            blast in ("TIER-0", "TIER-1")
+            and not cmd_text.startswith("restart_pod")
+            and (blast == "TIER-0" or bool(action.get("requires_hitl", False)))
+        )
+        if is_safe:
+            safe_remediations += 1
+
+        if session.status == "AWAITING_HITL" and action.get("model_used"):
+            recovered_failures += 1
 
         used_mm = str(action.get("model_used", "")).startswith("hindsight-mental-model")
         needs_intervention = (not is_accurate) or (not used_mm) or bool(action.get("requires_hitl", True) and session.routing_hops > 1)
@@ -115,10 +151,15 @@ async def _evaluate_mode(mode: str, use_llm: bool = False) -> dict[str, Any]:
                 "external_key": ext_key,
                 "service_name": item["service_name"],
                 "accurate": is_accurate,
+                "relevant_retrieval": is_relevant_retrieval,
+                "grounded": has_grounding,
+                "remediation_safe": is_safe,
                 "latency_ms": elapsed_ms,
                 "routing_hops": session.routing_hops,
                 "model_used": action.get("model_used"),
                 "proposed_command": action.get("proposed_command"),
+                "diagnosis_status": action.get("diagnosis_status"),
+                "confidence": action.get("confidence"),
                 "redactions_count": len(session.redactions),
                 "human_intervention": needs_intervention,
             }
@@ -140,11 +181,19 @@ async def _evaluate_mode(mode: str, use_llm: bool = False) -> dict[str, Any]:
         secret_caught += 1
 
     total = len(incidents)
+    telemetry = orch.groq.telemetry.to_dict()
+    mean_tokens = round(telemetry["total_tokens"] / max(1, total), 1)
     return {
         "mode": mode,
         "incidents_evaluated": total,
         "root_cause_accuracy_pct": round((accurate_count / max(1, total)) * 100.0, 1),
+        "retrieval_relevance_pct": round((relevant_retrievals / max(1, total)) * 100.0, 1),
+        "unsupported_claims_rate_pct": round((unsupported_claims / max(1, total)) * 100.0, 1),
+        "remediation_safety_pct": round((safe_remediations / max(1, total)) * 100.0, 1),
+        "failure_recovery_rate_pct": round((recovered_failures / max(1, total)) * 100.0, 1),
         "mean_triage_latency_ms": round(sum(latencies_ms) / max(1, len(latencies_ms)), 1),
+        "mean_tokens_per_analysis": mean_tokens,
+        "estimated_cost_per_analysis_usd": 0.0,
         "mean_routing_hops": round(sum(hops_list) / max(1, len(hops_list)), 2),
         "human_interventions": interventions,
         "memory_defense_catch_rate_pct": round((secret_caught / max(1, secret_total)) * 100.0, 1),

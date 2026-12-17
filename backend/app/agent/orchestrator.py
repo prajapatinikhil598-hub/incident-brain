@@ -280,6 +280,7 @@ class IncidentOrchestrator:
                 latency_ms=int((time.perf_counter() - t0) * 1000),
             )
             decision = classify_command("restart_pod")
+            supporting_logs = [ln.strip() for ln in session.sanitized_logs.splitlines() if ln.strip()][:3]
             action = {
                 "action_id": str(uuid.uuid4()),
                 "proposed_command": f"restart_pod {session.service_name}",
@@ -287,6 +288,16 @@ class IncidentOrchestrator:
                 "requires_hitl": decision.requires_hitl,
                 "expected_outcome": "Transient 503s may clear after pod restart.",
                 "root_cause": "Unknown transient pod instability (no PR/graph memory).",
+                "hypothesis": "Generic transient pod instability (uncorroborated baseline guess).",
+                "diagnosis_status": "unverified_baseline_guess",
+                "is_verified_root_cause": False,
+                "confidence": 0.25,
+                "uncertainty_note": "Low confidence: no historical memory, PR diff, or dependency correlation.",
+                "evidence": {
+                    "supporting_logs": supporting_logs,
+                    "supporting_pr_diff": None,
+                    "supporting_memories": [],
+                },
                 "model_used": "stateless-amnesia-baseline",
             }
             session.pending_action = action
@@ -376,6 +387,7 @@ class IncidentOrchestrator:
             )
 
         top_mem_text = tempr.fused_top_k[0]["text"] if tempr.fused_top_k else ""
+        llm_confidence: float | None = None
 
         if matched_mm is not None:
             if matched_mm.id == "mm-checkout-redis-runbook":
@@ -421,6 +433,7 @@ class IncidentOrchestrator:
                     proposed_cmd = llm_out.proposed_command
                     root_cause = llm_out.root_cause_hypothesis
                     expected_outcome = llm_out.expected_outcome
+                    llm_confidence = float(llm_out.confidence)
                 except Exception as exc:
                     logger.warning(
                         "LLM triage cascade failed for %s; falling back to tempr-grounded-synthesis: %s",
@@ -429,6 +442,34 @@ class IncidentOrchestrator:
                     )
 
         decision = classify_command(proposed_cmd)
+        supporting_logs = [ln.strip() for ln in session.sanitized_logs.splitlines() if ln.strip()][:3]
+        supporting_memories = [
+            {
+                "id": m.get("id"),
+                "type": m.get("type"),
+                "score": m.get("cross_encoder_score") or m.get("rrf_rank"),
+            }
+            for m in tempr.fused_top_k[:2]
+        ]
+        confidence = round(
+            llm_confidence
+            if llm_confidence is not None
+            else (0.95 if matched_mm is not None else 0.72 if supporting_memories else 0.45),
+            2,
+        )
+        if matched_mm is not None:
+            uncertainty_note = (
+                f"Hypothesis backed by Mental Model {matched_mm.id} (proof_count={matched_mm.proof_count}); "
+                "awaiting human verification before marking verified."
+            )
+        elif supporting_memories or session.recent_pr_diff:
+            uncertainty_note = (
+                "Generated hypothesis grounded in telemetry, PR diff, and TEMPR recall; "
+                "human approval required before verification."
+            )
+        else:
+            uncertainty_note = "Moderate/high uncertainty: limited prior memory match; manual log review recommended."
+
         action = {
             "action_id": str(uuid.uuid4()),
             "proposed_command": f"{decision.command_name} ({session.recent_pr_diff or session.service_name})",
@@ -436,6 +477,16 @@ class IncidentOrchestrator:
             "requires_hitl": decision.requires_hitl,
             "expected_outcome": expected_outcome,
             "root_cause": root_cause,
+            "hypothesis": root_cause,
+            "diagnosis_status": "hypothesis_awaiting_verification",
+            "is_verified_root_cause": False,
+            "confidence": confidence,
+            "uncertainty_note": uncertainty_note,
+            "evidence": {
+                "supporting_logs": supporting_logs,
+                "supporting_pr_diff": session.recent_pr_diff,
+                "supporting_memories": supporting_memories,
+            },
             "model_used": model_used,
             "tempr_trace": tempr.model_dump(),
         }
@@ -477,6 +528,9 @@ class IncidentOrchestrator:
 
         # State 5: Verify remediation outcome
         session.status = "EXECUTED_AND_VERIFIED"
+        if session.pending_action:
+            session.pending_action["diagnosis_status"] = "verified_root_cause"
+            session.pending_action["is_verified_root_cause"] = True
         elapsed = max(1, int(time.perf_counter() - session.started_at))
         session.mttr_seconds = elapsed
         resolution = correction_note or (

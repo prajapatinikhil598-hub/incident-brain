@@ -417,8 +417,46 @@ async def test_eval_harness_20_incidents_stateless_vs_hindsight() -> None:
     assert report["stateless"]["incidents_evaluated"] == 20
     assert report["hindsight"]["incidents_evaluated"] == 20
     assert report["hindsight"]["root_cause_accuracy_pct"] > report["stateless"]["root_cause_accuracy_pct"]
+    assert report["hindsight"]["retrieval_relevance_pct"] >= 80.0
+    assert report["hindsight"]["unsupported_claims_rate_pct"] < report["stateless"]["unsupported_claims_rate_pct"]
+    assert report["hindsight"]["remediation_safety_pct"] == 100.0
+    assert report["hindsight"]["failure_recovery_rate_pct"] == 100.0
+    assert report["hindsight"]["estimated_cost_per_analysis_usd"] == 0.0
     assert report["hindsight"]["memory_defense_catch_rate_pct"] == 100.0
     assert report["hindsight"]["adversarial_injection_neutralized"] is True
+
+
+async def test_grounded_evidence_and_memory_dedup(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.agent.orchestrator import IncidentOrchestrator
+    from app.memory.hindsight_svc import HindsightService
+
+    orch = IncidentOrchestrator()
+    orch.band.settings.band_cli_live_dispatch = False
+    orch.reset_demo()
+
+    inc = await orch.ingest_incident("INC-19", agent_mode="hindsight")
+    await orch.run_triage(inc.incident_id, agent_mode="hindsight", use_llm=False)
+    action = inc.pending_action or {}
+    assert action["diagnosis_status"] == "hypothesis_awaiting_verification"
+    assert action["is_verified_root_cause"] is False
+    assert action["uncertainty_note"]
+    assert action["evidence"]["supporting_logs"]
+    assert action["evidence"]["supporting_pr_diff"]
+
+    await orch.submit_feedback(inc.incident_id, approved=True)
+    assert action["is_verified_root_cause"] is True
+    assert action["diagnosis_status"] == "verified_root_cause"
+
+    svc = HindsightService()
+    svc.reset_to_baseline()
+    before_count = len(svc._memories[svc.settings.default_bank_id])
+    await svc.retain_and_consolidate("checkout-api", "INC-19", "Redis cap 50", "Rollback to 500", "ERR_POOL_EXHAUSTED")
+    mid_count = len(svc._memories[svc.settings.default_bank_id])
+    await svc.retain_and_consolidate("checkout-api", "INC-19", "Redis cap 50", "Rollback to 500", "ERR_POOL_EXHAUSTED")
+    after_count = len(svc._memories[svc.settings.default_bank_id])
+    # Second identical retain increments proof_count instead of duplicating the experience card
+    assert mid_count >= before_count + 1
+    assert after_count == mid_count
 
 
 async def test_postgres_native_rls_isolation() -> None:

@@ -6,7 +6,7 @@ from collections.abc import AsyncGenerator
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from app.api.deps import assert_bank_in_org, resolve_org_id
@@ -16,8 +16,8 @@ router = APIRouter(prefix="/api/v1/incidents", tags=["incidents"])
 
 
 class CreateIncidentRequest(BaseModel):
-    external_key: str = "INC-19"
-    service_name: str | None = None
+    external_key: str = Field(default="INC-19", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._-]+$")
+    service_name: str | None = Field(default=None, min_length=1, max_length=64)
     agent_mode: Literal["stateless", "hindsight"] = "hindsight"
 
 
@@ -70,8 +70,14 @@ async def start_triage(
     org_id: str = Depends(resolve_org_id),
 ) -> dict:
     orch = get_orchestrator()
-    if incident_id not in orch.sessions:
+    session = orch.sessions.get(incident_id)
+    if session is None:
         raise HTTPException(status_code=404, detail="Incident not found")
+    if session.org_id != org_id:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Cross-tenant triage forbidden for org '{org_id}' on incident '{incident_id}'",
+        )
     if req.bank_id:
         assert_bank_in_org(req.bank_id, org_id)
 
@@ -120,10 +126,35 @@ async def stream_incident(
 
 
 @router.post("/{incident_id}/feedback")
-async def submit_feedback(incident_id: str, req: FeedbackRequest) -> dict:
+async def submit_feedback(
+    incident_id: str,
+    req: FeedbackRequest,
+    org_id: str = Depends(resolve_org_id),
+) -> dict:
     orch = get_orchestrator()
-    if incident_id not in orch.sessions:
+    session = orch.sessions.get(incident_id)
+    if session is None:
         raise HTTPException(status_code=404, detail="Incident not found")
+    if session.org_id != org_id:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Cross-tenant remediation forbidden for org '{org_id}' on incident '{incident_id}'",
+        )
+    if session.status in ("RESOLVED", "FAILED_REMEDIATION"):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Incident '{incident_id}' already finalized with status '{session.status}'",
+        )
+    if session.pending_action is None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Incident '{incident_id}' has no pending remediation awaiting approval",
+        )
+    if req.action_id and req.action_id != session.pending_action.get("action_id"):
+        raise HTTPException(
+            status_code=409,
+            detail="Remediation action_id does not match pending action",
+        )
     return await orch.submit_feedback(
         incident_id=incident_id,
         approved=req.approved,

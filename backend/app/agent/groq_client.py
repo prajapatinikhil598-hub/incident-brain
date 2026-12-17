@@ -121,7 +121,7 @@ class GroqGateway:
         self.settings = get_settings()
         self.telemetry = RateLimitTelemetry(active_model=self.settings.groq_primary_model)
         self._client = (
-            AsyncGroq(api_key=self.settings.groq_api_key)
+            AsyncGroq(api_key=self.settings.groq_api_key, timeout=20.0, max_retries=1)
             if self.settings.groq_api_key and not self.settings.groq_api_key.startswith("gsk_your_")
             else None
         )

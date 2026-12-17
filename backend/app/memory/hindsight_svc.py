@@ -1,6 +1,7 @@
 """Hindsight 4-network memory wrapper with live HTTP/SDK sync and deterministic local mirror."""
 
 import asyncio
+import hashlib
 import time
 import uuid
 from datetime import datetime, timezone
@@ -363,6 +364,11 @@ class HindsightService:
         svc_bank, platform_bank = self.bank_ids_for(service_name)
         now_iso = datetime.now(timezone.utc).isoformat()
 
+        dedup_hash = hashlib.sha256(
+            f"{incident_key.lower()}|{service_name.lower()}|{root_cause.strip()}|{resolution.strip()}".encode("utf-8")
+        ).hexdigest()[:12]
+        exp_id = f"exp-{incident_key.lower()}-{dedup_hash}"
+
         # Non-blocking async sync to live Hindsight Docker server (Phase 8 Rule 3)
         async def _sync_live_retain() -> None:
             try:
@@ -373,7 +379,7 @@ class HindsightService:
                             "items": [
                                 {
                                     "content": f"{incident_key} ({service_name}): {root_cause}. Verified fix: {resolution}. Logs: {sanitized_logs[:300]}",
-                                    "document_id": f"incident:{incident_key.lower()}",
+                                    "document_id": f"incident:{exp_id}",
                                 }
                             ],
                             "async": True,
@@ -384,20 +390,29 @@ class HindsightService:
 
         asyncio.create_task(_sync_live_retain())
 
-        # Update local mirror & consolidate Observation proof_count + Mental Model v2
-        exp_card = MemoryCard(
-            id=f"exp-{incident_key.lower()}-{uuid.uuid4().hex[:6]}",
-            bank_id=platform_bank,
-            type="experience",
-            text=f"{incident_key} ({service_name}): {root_cause}. Verified resolution: {resolution}.",
-            trust_score=1.0,
-            provenance_source="human_verified",
-            proof_count=1,
-            freshness_trend="new",
-            timestamp=now_iso,
+        # Prevent duplicate Experience records on repeated incidents; strengthen proof_count instead
+        existing_exp = next(
+            (m for m in self._memories.get(platform_bank, []) if m.id == exp_id),
+            None,
         )
-        self._memories.setdefault(platform_bank, []).insert(0, exp_card)
-        self._memories.setdefault(svc_bank, []).insert(0, exp_card)
+        if existing_exp is not None:
+            existing_exp.proof_count += 1
+            existing_exp.freshness_trend = "strengthening"
+            existing_exp.timestamp = now_iso
+        else:
+            exp_card = MemoryCard(
+                id=exp_id,
+                bank_id=platform_bank,
+                type="experience",
+                text=f"{incident_key} ({service_name}): {root_cause}. Verified resolution: {resolution}.",
+                trust_score=1.0,
+                provenance_source="human_verified",
+                proof_count=1,
+                freshness_trend="new",
+                timestamp=now_iso,
+            )
+            self._memories.setdefault(platform_bank, []).insert(0, exp_card)
+            self._memories.setdefault(svc_bank, []).insert(0, exp_card)
 
         # Upsert shared Redis-Cluster-Prod Observation & Mental Model
         if "redis" in (root_cause + resolution + sanitized_logs).lower():
