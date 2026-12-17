@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/incidentbrain_logo.jpg" alt="IncidentBrain Logo" width="220" />
+</p>
+
 # IncidentBrain — Self-Learning AI SRE Agent with Hindsight
 
 [![CI](https://github.com/prajapatinikhil598-hub/incident-brain/actions/workflows/ci.yml/badge.svg)](https://github.com/prajapatinikhil598-hub/incident-brain/actions/workflows/ci.yml)
@@ -7,8 +11,9 @@
 
 ![IncidentBrain Split-Screen UI](docs/incidentbrain_ui_snapshot.png)
 
-> **120s Captioned Presentation Video (with Voiceover):** [docs/incidentbrain_presentation_120s.mp4](docs/incidentbrain_presentation_120s.mp4)  
-> **Full 5-Beat Live Demo Recording:** [docs/incidentbrain_full_demo.webm](docs/incidentbrain_full_demo.webm)  
+> **Watch Demo Video (Google Drive):** [IncidentBrain Live Demo & Walkthrough](https://drive.google.com/file/d/1KECMof5Mg7Z5np1R4h1h9e4oegnUvN52/view?usp=sharing)  
+> **120s Captioned Presentation Video (Local):** [docs/incidentbrain_presentation_120s.mp4](docs/incidentbrain_presentation_120s.mp4)  
+> **Full 5-Beat Live Demo Recording (Local):** [docs/incidentbrain_full_demo.webm](docs/incidentbrain_full_demo.webm)  
 > **Engineering Write-Up:** [article.md](article.md)  
 > **Hackathon Submission Pack & 60s Script:** [docs/SUBMISSION_PACK.md](docs/SUBMISSION_PACK.md)  
 > **Band AI Desktop Setup & Beginner 16:9 Walkthrough:** [docs/BAND_AI_SETUP.md](docs/BAND_AI_SETUP.md) · [docs/BAND_AI_WALKTHROUGH.md](docs/BAND_AI_WALKTHROUGH.md)  
@@ -164,10 +169,41 @@ Open **`http://localhost:3000`** in your browser (`http://localhost:8000/docs` f
 
 ---
 
+## Band.ai Desktop War Room — Live 16:9 Multi-Agent Output
+
+Live side-by-side execution of **Band.ai Desktop** (`@TriageScout`, `@CodebaseForensics`, `@RunbookCommander` via `hindsight-platform-core` MCP) synchronized with the **IncidentBrain Control Plane** (`INC-19` → `INC-20`):
+
+![Band AI War Room Live Agents & IncidentBrain Control Plane](docs/screenshots/05-band-war-room-live-agents.jpg)
+
+![Band AI War Room Handoffs & Memory Consolidation](docs/screenshots/06-band-war-room-inc20-split.jpg)
+
+---
+
+## AI Reliability, Grounding, Memory & Evaluation
+
+- **Reliable AI Responses:** Strict Pydantic output contracts (`TriageDecisionSchema`), request validation (`CreateIncidentRequest`), JSON extraction/repair, explicit `20s` timeouts + bounded retries, cooldown-aware Groq → Gemini multi-key failover, deterministic offline synthesis fallback, and live token/quota telemetry (`/api/v1/telemetry/quota`).
+- **Grounded Recommendations:** Every proposal separates **evidence** (`evidence.supporting_logs`, `supporting_pr_diff`, `supporting_memories`) from the generated **hypothesis** (`diagnosis_status: "hypothesis_awaiting_verification"`, `is_verified_root_cause: false`) with explicit `confidence` and `uncertainty_note` until human HITL execution marks it `verified_root_cause`.
+- **Incident Memory Governance:** Content-hashed deduplication in `retain_and_consolidate()` prevents duplicate experience records (strengthening `proof_count` instead), TEMPR 4-channel retrieval + Mental Models track outcomes, and temporal superseding (`valid_from`, `valid_to`, `superseded_by`) retires stale config facts.
+
+### 20-Incident Evaluation Benchmark (`python -m app.eval.evaluate_harness --summary-only`)
+
+| Metric | Stateless Baseline | IncidentBrain (Hindsight) |
+|---|---:|---:|
+| **Diagnosis Accuracy** | `0.0%` | **`85.0%`** (`+85.0%`) |
+| **Retrieval Relevance** | `0.0%` | **`95.0%`** |
+| **Unsupported Claims Rate** | `100.0%` | **`0.0%`** |
+| **Remediation Safety (Allowlist + HITL)** | `0.0%` | **`100.0%`** |
+| **Failure Recovery Rate** | `100.0%` | **`100.0%`** |
+| **Mean Triage Latency** | `98.8 ms` | `1796.7 ms` (`<2s` on `INC-20`) |
+| **Estimated Cost / Analysis** | `$0.00` | **`$0.00`** |
+| **Memory Defense Catch Rate (`INC-ADV-01`)** | `100.0%` | **`100.0%`** |
+
+---
+
 ## Verification Status (Gates 7A–7C + Extended Enterprise Hardening)
-- **Backend (`uv run --extra dev python -m pytest -v`):** `20 passed, 0 failed, 0 skipped` (Memory Defense, Python allowlist, JSON repair, `INC-19 → INC-20` loop, 8 seed artifacts, temporal superseding, `X-Org-ID` `403`, Native PostgreSQL RLS multi-tenant SQL isolation, Hindsight profile & `/reflect` API, live webhooks + Loghub BGL replay, 20-incident comparative eval harness, Groq cascade, Gemini multi-key `429` cooldown, Band Desktop bridge).
+- **Backend (`uv run --extra dev python -m pytest -v`):** `80 passed, 0 failed, 0 skipped` (API validation, security & cross-tenant isolation, failure resilience, Memory Defense, Python allowlist, JSON repair, `INC-19 → INC-20` loop, grounded evidence & memory dedup, temporal superseding, Native PostgreSQL RLS, Hindsight profile & `/reflect`, live webhooks + Loghub BGL replay, 20-incident comparative AI evaluation harness, Groq cascade, Gemini multi-key cooldown, Band Desktop bridge).
+- **Frontend (`npx tsc --noEmit && npm run build`):** TypeScript check and Next.js 15 production build pass cleanly.
 - **Docker Full-Stack (`docker compose build backend frontend`):** Both `incidentbrain-backend:latest` and production Next.js 15 `incidentbrain-frontend:latest` (`npm run build && npm run start`) built cleanly.
-- **20-Incident Comparative Evaluation (`python -m app.eval.evaluate_harness`):** Stateless baseline `0.0%` accuracy (`20` human interventions) vs. Hindsight `85.0%` accuracy (`100.0%` Memory Defense catch rate, `0` interventions on `INC-20` `<2s` cross-service transfer).
 
 ---
 
